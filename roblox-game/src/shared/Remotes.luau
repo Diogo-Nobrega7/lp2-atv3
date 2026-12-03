@@ -59,6 +59,9 @@ Remotes.Names = {
 	AIReport = "AIReport", -- cliente -> servidor (unreliable): (direção do olhar, ruído 0..1) ~10x/s
 	EnemyHit = "EnemyHit", -- servidor -> cliente: (tipo, stamina perdida, mãos soltas, posição de origem, empurrão)
 	Surge = "Surge", -- servidor -> todos: (fase "warn" | "start" | "end") da Maré do Breu
+	StoryEvent = "StoryEvent", -- servidor -> cliente(s): (nome, dado?) eventos de roteiro (blackout, eco, silencio...)
+	FichaRead = "FichaRead", -- servidor -> cliente: (id, nova?, total lido) ao pegar uma ficha
+	Ending = "Ending", -- servidor -> todos: (final, nome de quem escolheu, verdadeiro?)
 }
 
 return Remotes

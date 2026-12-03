@@ -15,6 +15,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Zones = require(Shared:WaitForChild("Zones"))
 
 local AIManager = require(script.Parent:WaitForChild("AI"):WaitForChild("AIManager"))
+local Fichas = require(script.Parent:WaitForChild("Fichas"))
 local Hazards = require(script.Parent:WaitForChild("Hazards"))
 local LevelGenerator = require(script.Parent:WaitForChild("LevelGenerator"))
 local Progress = require(script.Parent:WaitForChild("Progress"))
@@ -25,6 +26,7 @@ local announce = Remotes.get(Remotes.Names.Announce)
 Players.CharacterAutoLoads = false
 Progress.init()
 Hazards.init()
+Fichas.init()
 AIManager.init()
 Threat.reset()
 
@@ -212,6 +214,7 @@ local function runRound()
 
 	level = LevelGenerator.build(math.random(1, 2 ^ 30))
 	workspace:SetAttribute("TopY", (level :: LevelGenerator.Level).topY)
+	Fichas.spawn((level :: LevelGenerator.Level).folder, (level :: LevelGenerator.Level).fichaSpots)
 	Threat.reset()
 	AIManager.reset(level)
 

@@ -320,6 +320,18 @@ local function tryGrab(hand: Hand): boolean
 		makeNoise(if now - lastGrabAt < RUSH_WINDOW then NOISE.GrabRushed else NOISE.GrabCalm)
 	end
 	lastGrabAt = now
+	-- tipo de agarra (o rádio usa para dar dicas na primeira vez)
+	local parentModel = part.Parent
+	local kind = if part:GetAttribute("Crumble")
+		then "crumble"
+		elseif part:GetAttribute("Wet") then "wet"
+		elseif CollectionService:HasTag(part, "Cable") then "cable"
+		elseif CollectionService:HasTag(part, "MovingHold") then "moving"
+		elseif parentModel and CollectionService:HasTag(parentModel, "Pendulum") then "pendulum"
+		elseif parentModel and CollectionService:HasTag(parentModel, "Cabin") then "cabin"
+		else "normal"
+	player:SetAttribute("GripEvent", kind)
+	player:SetAttribute("GripEventAt", now)
 	if part:GetAttribute("Crumble") then
 		gripRemote:FireServer(part)
 		play(sounds.crumble)
