@@ -3,7 +3,7 @@
 ## 1. Conceito
 Jogo **original** de escalada vertical em primeira pessoa: você controla cada mão separadamente para subir um poço/estrutura gigantesca enquanto algo sobe atrás de você. Pegamos o **gênero e as mecânicas** (mãos independentes, stamina, parkour vertical, terror), não o nome, a arte, os personagens nem os mapas de nenhum jogo existente.
 
-Nome provisório: **Abismo**. Pilares:
+Nome: **POÇO-7** (história completa em `ROTEIRO.md`). Pilares:
 1. **Mãos são tudo**: botão esquerdo/direito = mão esquerda/direita. Segurar = agarrar onde a mira aponta. Olhar para baixo com a mão presa = puxar o corpo para cima.
 2. **Cansaço**: stamina cai enquanto você está pendurado e só volta em chão firme. Força o ritmo e cria pânico.
 3. **Algo está subindo**: uma ameaça (fluido, criatura, escuridão) sobe com velocidade crescente. Parar = morrer.
@@ -43,7 +43,9 @@ Nome provisório: **Abismo**. Pilares:
    rojo plugin install
    ```
 4. No Studio: abra um Baseplate, vá em **Assistant → Manage MCP Servers**, ligue **Enable Studio as MCP server** e use o *quick connect* para **Claude Code**. Reinicie o Claude Code e confira com `/mcp` que o servidor do Studio aparece.
-5. Rode `rojo serve` em `roblox-game/`, clique **Connect** no plugin do Rojo, dê Play. Deve aparecer um poço escuro com agarras.
+5. Rode `rojo serve` em `roblox-game/`, clique **Connect** no plugin do Rojo, dê Play. O poço é gerado, aparece "POÇO-7" na tela e, depois de 15 s, o Breu começa a subir.
+   - Para o recorde salvar no Studio: Game Settings → Security → **Enable Studio Access to API Services**.
+   - Para testar multiplayer: aba Test → Clients and Servers → 2 jogadores.
 6. VS Code (opcional): extensões *Rojo* e *Luau Language Server*.
 
 ### Skills
@@ -53,50 +55,57 @@ Nome provisório: **Abismo**. Pilares:
 ## 3. Arquitetura
 ```
 roblox-game/
-  default.project.json   mapeamento Rojo
-  src/shared/            configs e módulos comuns (ClimbConfig)
-  src/client/            input, câmera, mãos, HUD, efeitos de terror locais
-  src/server/            geração do mapa, ameaça, checkpoints, morte, dados
+  default.project.json      mapeamento Rojo
+  src/shared/               ClimbConfig, GameConfig, Zones, Remotes
+  src/server/               Main (rodadas), LevelGenerator, Threat, Hazards, Progress
+  src/client/               ClimbController (mãos), HUD, Effects
 ```
 - **Cliente** é dono da física do próprio personagem → as mãos rodam no cliente (resposta instantânea).
-- **Servidor** valida progresso (altura máxima, checkpoints), controla a ameaça e salva dados (DataStore).
-- Partes com a tag `NoGrip` não podem ser agarradas.
+- **Servidor** decide a verdade: altura, checkpoint, morte pelo Breu, quem escapou, recorde.
+- Partes com a tag `NoGrip` não podem ser agarradas. Tags `CrumbleHold`, `MovingHold`, `HotPipe`, `Pendurado` marcam os elementos especiais.
+- Todos os números de gameplay ficam em `src/shared/*Config.luau` e `Zones.luau`.
 
-### Como o controle de mãos funciona (protótipo atual)
+### Loop de uma rodada
+1. Servidor gera o poço com uma seed nova e solta todo mundo no fundo.
+2. 15 s de graça → "O BREU DESPERTOU".
+3. O Breu sobe acelerando; se todos estiverem muito acima, ele acelera mais (não há espera chata).
+4. Morreu? Se ainda tem vida e o último patamar está acima do Breu, renasce lá. Senão vira espectador.
+5. Rodada acaba quando ninguém mais está escalando. Mostra quem escapou, salva recordes, 8 s, nova descida.
+
+### Como o controle de mãos funciona
 - Raycast da câmera até `Reach` studs; se acertar uma peça agarrável, a mão "prende" naquele ponto (no espaço local da peça, para funcionar com peças que se movem).
-- Com mão presa, o corpo é movido por `AlignPosition` para que a câmera fique a `distância de agarre` do ponto, na direção em que você olha. Resultado: **olhar para baixo puxa o corpo para cima**; duas mãos = média das duas.
-- `Espaço` segurando = impulso na direção da câmera (salto entre agarras).
-- Stamina: drena por mão presa, regenera no chão.
+- Com mão presa, o corpo é movido por `AlignPosition` para que a câmera fique à distância de agarre do ponto, na direção em que você olha. Resultado: **olhar para baixo puxa o corpo para cima**; duas mãos = média das duas.
+- `Espaço` segurando = impulso na direção da câmera (custa stamina).
+- Stamina: drena por mão presa (menos com as duas), regenera em chão firme (vigas, patamares).
 
 ## 4. Fases
-**Fase 0: setup (você, no PC)**: passos da seção 2. Pronto quando o protótipo roda no Play.
+**Fase 0: setup (você, no PC)**: passos da seção 2.
 
-**Fase 1: feel das mãos (o mais importante)**
-- [x] Protótipo: agarrar/soltar por mão, puxar olhando, stamina, impulso (`src/client/ClimbController.client.luau`)
-- [ ] Ajustar números no Studio até ficar gostoso (`ClimbConfig`)
-- [ ] Mãos de verdade na tela (viewmodel com dedos, animação de agarrar) via IKControl / modelo próprio
-- [ ] Sons de agarrar/escorregar, respiração ofegante quando a stamina cai
-- [ ] Mobile/controle: decidir agora se terá suporte (muda o design do input)
+**Fase 1: núcleo jogável** ✅ (código pronto, falta testar no Studio)
+- [x] Mãos com visual, agarrar/soltar, puxar olhando, stamina, impulso
+- [x] 5 zonas geradas por seed, patamares, vigas, agarras que quebram/deslizam, canos quentes
+- [x] O Breu, rodadas, vidas, espectador, leaderstats + recorde salvo
+- [x] HUD (mira, stamina, altímetro, títulos de zona, alerta do Breu) e efeitos (clima por zona, tremor, sustos)
+- [ ] **Testar no Studio e ajustar os números** (`ClimbConfig`, `GameConfig`, `Zones`)
+- [ ] Escolher sons na Creator Store e preencher os IDs
 
-**Fase 2: nível**
-- [ ] Kit de módulos (salas/trechos de ~50 studs) feitos à mão no Studio, guardados em `ServerStorage`
-- [ ] Gerador que empilha módulos aleatórios por seed
-- [ ] Tipos de superfície: agarra normal, que quebra, que se move, escorregadia (`NoGrip`), escada/cano
-- [ ] Checkpoints e itens (ex.: pitons, corda)
+**Fase 2: história** (ver `ROTEIRO.md`)
+- [ ] Sistema de rádio da Celina (falas por gatilho de altura/evento)
+- [ ] Fichas de turno colecionáveis + tela de leitura
+- [ ] Eventos roteirizados: carrinho caindo, blackout da usina, hélice
+- [ ] Cena da torre de rádio + escolha da tampa (2 finais + final verdadeiro)
 
-**Fase 3: terror**
-- [ ] Ameaça que sobe (velocidade aumenta com o tempo) e mata ao tocar
-- [ ] Iluminação dinâmica, lanterna, sons ambientes, eventos assustadores por script
-- [ ] Criatura(s) com IA simples em alguns andares
+**Fase 3: arte**
+- [ ] Módulos de cenário feitos à mão no Studio (beliches, máquinas, andaimes) inseridos pelo gerador
+- [ ] Mãos com modelo/animação de verdade (hoje são blocos)
+- [ ] Iluminação e partículas por zona
 
-**Fase 4: meta e multiplayer**
-- [ ] Altura recorde, leaderboard (OrderedDataStore), estatísticas
-- [ ] Co-op (2–4 jogadores) e/ou corrida
-- [ ] Anti-exploit básico no servidor (velocidade/altura impossíveis)
-
-**Fase 5: lançamento**
-- [ ] Thumbnail, ícone, descrição, classificação de conteúdo (terror → verificar a classificação de maturidade exigida pela Roblox)
-- [ ] Teste com amigos, ajustes, publicação
+**Fase 4: polimento e publicação**
+- [ ] Agarras móveis animadas no cliente (hoje o servidor move e pode tremer com lag)
+- [ ] Suporte a celular/controle (decidir o esquema de input)
+- [ ] Anti-exploit básico (altura/velocidade impossíveis)
+- [ ] Ícone, thumbnails, descrição, questionário de maturidade (terror → provavelmente 13+)
+- [ ] Teste com amigos e lançamento
 
 ## 5. Como vamos trabalhar
 - **No PC (Claude Code local + Studio MCP)**: tudo que precisa ver o jogo rodando: ajustar feel, montar módulos do mapa, playtest.
@@ -104,4 +113,4 @@ roblox-game/
 - O projeto hoje está numa subpasta do repositório `lp2-atv3` (que é um trabalho de Java). Recomendo mover para um **repositório próprio** quando quiser.
 
 ## 6. Próximo passo imediato
-Fazer a Fase 0 no PC, dar Play no poço de teste e me dizer como está o feel (lento? pesado? mão escorrega?). A partir daí ajustamos números e partimos para as mãos visuais.
+Fazer a Fase 0 no PC e jogar uma rodada inteira. Anote: a escalada está lenta, pesada, escorregadia? O Breu está rápido demais? Alguma zona ficou impossível? Com isso ajustamos os números e partimos para o rádio da Celina.
