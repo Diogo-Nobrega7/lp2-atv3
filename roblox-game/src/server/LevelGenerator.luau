@@ -13,6 +13,8 @@ local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local WallSpace = require(Shared:WaitForChild("WallSpace"))
 local Zones = require(Shared:WaitForChild("Zones"))
 
+local Motion = require(Shared:WaitForChild("Motion"))
+
 local Decor = require(script.Parent:WaitForChild("Decor"))
 
 export type EnemySpawn = {
@@ -22,8 +24,15 @@ export type EnemySpawn = {
 	zoneIndex: number,
 }
 
+export type FichaSpot = {
+	cframe: CFrame, -- na parede: -Z para dentro do poço
+	zoneIndex: number,
+	slot: number, -- 1..3 dentro da zona
+}
+
 export type Level = {
 	folder: Folder,
+	fichaSpots: { FichaSpot },
 	enemyFolder: Folder,
 	enemySpawns: { EnemySpawn },
 	lights: { Vector3 }, -- patamares iluminados (o Rastejante evita)
@@ -71,6 +80,10 @@ local function holdShape(style: string, rng: Random): (Vector3, CFrame)
 			CFrame.Angles(0, 0, rng:NextNumber(-0.25, 0.25))
 	elseif style == "rung" then
 		return Vector3.new(rng:NextNumber(1.9, 2.4), 0.6, 1.1), CFrame.identity
+	elseif style == "valve" then
+		return Vector3.new(rng:NextNumber(1.6, 2.2), 0.75, 0.75), CFrame.identity
+	elseif style == "bracket" then
+		return Vector3.new(rng:NextNumber(1.7, 2.3), 0.45, 1.35), CFrame.Angles(0, 0, rng:NextNumber(-0.06, 0.06))
 	end
 	return Vector3.new(rng:NextNumber(1.3, 2.1), 0.7, 1.3), CFrame.identity
 end
@@ -91,6 +104,11 @@ local function makeHold(parent: Instance, zone: Zones.Zone, u: number, y: number
 		hold.Shape = Enum.PartType.Cylinder
 		hold.Size = Vector3.new(size.X, 0.6, 0.6)
 		hold.CFrame = holdCFrame(pos + inward * 0.25, inward)
+	elseif zone.holdStyle == "valve" then
+		-- registro de cano: tubo curto saindo da parede
+		hold.Shape = Enum.PartType.Cylinder
+		hold.Size = Vector3.new(size.X, 0.75, 0.75)
+		hold.CFrame = holdCFrame(pos + inward * 0.2, inward)
 	end
 
 	if not allowSpecial then
@@ -127,6 +145,25 @@ local function makeHold(parent: Instance, zone: Zones.Zone, u: number, y: number
 		)
 		tween:Play()
 		CollectionService:AddTag(hold, "MovingHold")
+	elseif zone.wetChance and rng:NextNumber() < zone.wetChance then
+		-- molhada: escura e brilhante; cansa mais (ver ClimbConfig.WetDrainMultiplier)
+		hold:SetAttribute("Wet", true)
+		hold.Color = hold.Color:Lerp(Color3.fromRGB(20, 40, 40), 0.35)
+		hold.Reflectance = 0.18
+		hold.Material = Enum.Material.Glass
+		if rng:NextNumber() < 0.4 then
+			local drip = Instance.new("ParticleEmitter")
+			drip.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+			drip.Color = ColorSequence.new(Color3.fromRGB(170, 220, 220))
+			drip.Size = NumberSequence.new(0.08)
+			drip.Lifetime = NumberRange.new(0.8, 1.2)
+			drip.Rate = 1.5
+			drip.Speed = NumberRange.new(0, 0)
+			drip.Acceleration = Vector3.new(0, -40, 0)
+			drip.LightInfluence = 1
+			drip.EmissionDirection = Enum.NormalId.Bottom
+			drip.Parent = hold
+		end
 	end
 	return hold
 end
@@ -196,7 +233,10 @@ local function makeBeam(parent: Instance, zone: Zones.Zone, y: number, rng: Rand
 	local size = if alongX then Vector3.new(W, 1.2, 1.6) else Vector3.new(1.6, 1.2, W)
 	local pos = if alongX then Vector3.new(0, y, offset) else Vector3.new(offset, y, 0)
 	local beam = newPart(parent, "Beam", size, CFrame.new(pos))
-	beam.Material = if zone.id == "galerias" then Enum.Material.WoodPlanks else Enum.Material.Metal
+	beam.Material = if zone.id == "galerias"
+		then Enum.Material.WoodPlanks
+		elseif zone.id == "cisterna" then Enum.Material.Concrete
+		else Enum.Material.Metal
 	beam.Color = zone.holdColor:Lerp(Color3.new(0, 0, 0), 0.3)
 end
 
@@ -215,6 +255,190 @@ local function makePipe(parent: Instance, zone: Zones.Zone, rng: Random)
 	glow.Range = 14
 	glow.Brightness = 2
 	glow.Parent = pipe
+end
+
+-- Cortina d'água caindo de um cano: não colide, não bloqueia a mira; o cliente empurra e cansa quem passa
+local function makeWaterfall(parent: Instance, zone: Zones.Zone, rng: Random)
+	local height = rng:NextNumber(25, 55)
+	local topY = rng:NextNumber(zone.startY + height + 5, zone.endY - 4)
+	local u = rng:NextNumber(0, PERIMETER)
+	local top, inward = perimeterPoint(u, topY, 1.2)
+	local center = top - Vector3.new(0, height / 2, 0)
+	local sheet = newPart(parent, "Waterfall", Vector3.new(3.5, height, 1.6), CFrame.lookAt(center, center + inward))
+	sheet.Material = Enum.Material.Glass
+	sheet.Color = Color3.fromRGB(140, 190, 200)
+	sheet.Transparency = 0.82
+	sheet.CanCollide = false
+	sheet.CanQuery = false
+	sheet.CanTouch = false
+	sheet.CastShadow = false
+	CollectionService:AddTag(sheet, "Waterfall")
+	-- cano de saída
+	local outletCF = CFrame.lookAt(top, top + inward) * CFrame.Angles(0, math.pi / 2, 0)
+	local outlet = newPart(parent, "Outlet", Vector3.new(2.4, 1.6, 1.6), outletCF)
+	outlet.Shape = Enum.PartType.Cylinder
+	outlet.Material = Enum.Material.CorrodedMetal
+	outlet.Color = Color3.fromRGB(70, 80, 76)
+	outlet.CanCollide = false
+	outlet.CanQuery = false
+	-- água caindo
+	local att = Instance.new("Attachment")
+	att.Position = Vector3.new(0, height / 2, 0)
+	att.Parent = sheet
+	local water = Instance.new("ParticleEmitter")
+	water.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	water.Color = ColorSequence.new(Color3.fromRGB(190, 225, 230))
+	water.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.8), NumberSequenceKeypoint.new(1, 1.8) })
+	water.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 0.95) })
+	water.Squash = NumberSequence.new(-1.5)
+	water.Lifetime = NumberRange.new(height / 45, height / 35)
+	water.Rate = 40
+	water.Speed = NumberRange.new(8, 12)
+	water.Acceleration = Vector3.new(0, -60, 0)
+	water.EmissionDirection = Enum.NormalId.Bottom
+	water.LightInfluence = 1
+	water.Parent = att
+	-- respingo embaixo
+	local splashAtt = Instance.new("Attachment")
+	splashAtt.Position = Vector3.new(0, -height / 2, 0)
+	splashAtt.Parent = sheet
+	local splash = Instance.new("ParticleEmitter")
+	splash.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	splash.Color = ColorSequence.new(Color3.fromRGB(170, 210, 215))
+	splash.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 3) })
+	splash.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(1, 1) })
+	splash.Lifetime = NumberRange.new(0.6, 1)
+	splash.Rate = 8
+	splash.Speed = NumberRange.new(2, 4)
+	splash.SpreadAngle = Vector2.new(70, 70)
+	splash.EmissionDirection = Enum.NormalId.Top
+	splash.LightInfluence = 1
+	splash.Parent = splashAtt
+end
+
+-- Corrente com gancho que balança ao longo da parede (agarra pendular). Movimento: shared/Motion.
+local function makeChain(parent: Instance, rng: Random, u: number, y: number): Vector3
+	local length = rng:NextNumber(6, 10)
+	local inset = rng:NextNumber(3, 4.5)
+	local pivotPos, inward = perimeterPoint(u, y + length, inset)
+	local pivot = CFrame.lookAt(pivotPos, pivotPos + inward)
+	local m = Instance.new("Model")
+	m.Name = "Pendulum"
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	local hook = newPart(m, "Hook", Vector3.new(1.4, 0.7, 0.7), pivot * CFrame.new(0, -length, 0))
+	hook.Material = Enum.Material.Metal
+	hook.Color = Color3.fromRGB(190, 150, 50) -- amarelo: "isto se mexe"
+	local chain = newPart(m, "Chain", Vector3.new(length, 0.25, 0.25), pivot)
+	chain.Shape = Enum.PartType.Cylinder
+	chain.Material = Enum.Material.DiamondPlate
+	chain.Color = Color3.fromRGB(60, 60, 58)
+	chain.CanCollide = false
+	chain.CanQuery = false
+	-- braço que segura a corrente, saindo da parede
+	local mount = newPart(m, "Mount", Vector3.new(0.8, 0.6, inset + 0.5), pivot * CFrame.new(0, 0, inset / 2))
+	mount.Material = Enum.Material.Metal
+	mount.Color = Color3.fromRGB(50, 50, 48)
+	mount.CanCollide = false
+	mount.CanQuery = false
+	m.PrimaryPart = hook
+	m:SetAttribute("Pivot", pivot)
+	m:SetAttribute("Length", length)
+	m:SetAttribute("Amplitude", rng:NextNumber(0.35, 0.6))
+	m:SetAttribute("Period", 2 * math.pi * math.sqrt(length / 30))
+	m:SetAttribute("Phase", rng:NextNumber(0, 10))
+	CollectionService:AddTag(m, "Pendulum")
+	Motion.apply(m, workspace:GetServerTimeNow())
+	m.Parent = parent
+	return pivotPos - Vector3.new(0, length, 0)
+end
+
+-- Cabo de aço vertical: agarrável em qualquer altura (com uma mão só, escorrega)
+local function makeCable(parent: Instance, zone: Zones.Zone, rng: Random)
+	local length = rng:NextNumber(35, 80)
+	local y = rng:NextNumber(zone.startY + 5, zone.endY - length) + length / 2
+	local pos = perimeterPoint(rng:NextNumber(0, PERIMETER), y, rng:NextNumber(2.2, 3))
+	local cable = newPart(parent, "Cable", Vector3.new(length, 0.45, 0.45), CFrame.new(pos) * CFrame.Angles(0, 0, math.pi / 2))
+	cable.Shape = Enum.PartType.Cylinder
+	cable.Material = Enum.Material.DiamondPlate
+	cable.Color = Color3.fromRGB(70, 68, 64)
+	CollectionService:AddTag(cable, "Cable")
+	for _, sign in { -1, 1 } do
+		local clamp = newPart(parent, "CableClamp", Vector3.new(0.9, 0.6, 0.9), CFrame.new(pos + Vector3.new(0, sign * length / 2, 0)))
+		clamp.Material = Enum.Material.Metal
+		clamp.Color = Color3.fromRGB(150, 40, 35)
+		clamp.CanCollide = false
+		clamp.CanQuery = false
+	end
+end
+
+-- Cabine de elevador que sobe e desce colada a uma parede. Barras da grade são agarráveis: quem segura é levado.
+local function makeCabin(parent: Instance, zone: Zones.Zone, rng: Random)
+	local u = rng:NextNumber(0, PERIMETER)
+	local wallPos, inward = perimeterPoint(u, 0, 0)
+	local center = wallPos + inward * 4.2
+	local base = CFrame.lookAt(center, center + inward)
+	local yMin, yMax = zone.startY + 6, zone.endY - 14
+	local cf0 = base + Vector3.new(0, yMin, 0)
+	local m = Instance.new("Model")
+	m.Name = "Cabin"
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	local steel = Color3.fromRGB(95, 90, 82)
+	local floor = newPart(m, "Floor", Vector3.new(6, 0.6, 6), cf0)
+	floor.Material = Enum.Material.DiamondPlate
+	floor.Color = steel
+	CollectionService:AddTag(floor, ClimbConfig.NoGripTag)
+	local roof = newPart(m, "Roof", Vector3.new(6, 0.4, 6), cf0 * CFrame.new(0, 7.2, 0))
+	roof.Material = Enum.Material.Metal
+	roof.Color = steel
+	CollectionService:AddTag(roof, ClimbConfig.NoGripTag)
+	for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
+		local post = newPart(m, "Post", Vector3.new(0.4, 7, 0.4), cf0 * CFrame.new(c[1] * 2.8, 3.6, c[2] * 2.8))
+		post.Material = Enum.Material.Metal
+		post.Color = steel
+		CollectionService:AddTag(post, ClimbConfig.NoGripTag)
+	end
+	-- grade nos três lados abertos para o poço (barras horizontais = agarras)
+	for _, side in { { 0, -1 }, { -1, 0 }, { 1, 0 } } do
+		for k = 1, 4 do
+			local barCF = cf0 * CFrame.new(side[1] * 3, k * 1.6, side[2] * 3)
+			local size = if side[1] == 0 then Vector3.new(5.6, 0.3, 0.3) else Vector3.new(0.3, 0.3, 5.6)
+			local bar = newPart(m, "CabinBar", size, barCF)
+			bar.Material = Enum.Material.Metal
+			bar.Color = Color3.fromRGB(200, 165, 60)
+		end
+	end
+	local lamp = newPart(m, "CabinLamp", Vector3.new(1, 0.2, 1), cf0 * CFrame.new(0, 6.9, 0))
+	lamp.Material = Enum.Material.Neon
+	lamp.Color = zone.lightColor
+	lamp.CanCollide = false
+	lamp.CanQuery = false
+	local light = Instance.new("PointLight")
+	light.Color = zone.lightColor
+	light.Range = 22
+	light.Brightness = 1.6
+	light.Shadows = true
+	light.Parent = lamp
+	lamp:SetAttribute("FlickerStyle", "buzz")
+	CollectionService:AddTag(lamp, "Flicker")
+	local hoist = newPart(m, "Hoist", Vector3.new(1, 0.35, 0.35), cf0)
+	hoist.Shape = Enum.PartType.Cylinder
+	hoist.Material = Enum.Material.DiamondPlate
+	hoist.Color = Color3.fromRGB(55, 55, 52)
+	hoist.CanCollide = false
+	hoist.CanQuery = false
+	m.PrimaryPart = floor
+	m.WorldPivot = cf0
+	m:SetAttribute("Base", base)
+	m:SetAttribute("YMin", yMin)
+	m:SetAttribute("YMax", yMax)
+	m:SetAttribute("Speed", 4.5)
+	m:SetAttribute("Pause", 5)
+	m:SetAttribute("Phase", rng:NextNumber(0, 60))
+	m:SetAttribute("CableTop", zone.endY)
+	m:SetAttribute("RoofOffset", 7.4)
+	CollectionService:AddTag(m, "Cabin")
+	Motion.apply(m, workspace:GetServerTimeNow())
+	m.Parent = parent
 end
 
 local function makeFloorAndTop(parent: Instance, topY: number, rng: Random): Vector3
@@ -289,6 +513,7 @@ function LevelGenerator.build(seed: number): Level
 	local topY = Zones.topY()
 	local checkpoints: { Vector3 } = {}
 	local enemySpawns: { EnemySpawn } = {}
+	local fichaSpots: { FichaSpot } = {}
 	local lights: { Vector3 } = {}
 	local spawnPosition = makeFloorAndTop(folder, topY, Random.new(seed * 17 + 3))
 
@@ -314,8 +539,10 @@ function LevelGenerator.build(seed: number): Level
 		end
 
 		-- Rota garantida
+		local route: { { number } } = {}
 		local y = zone.startY + 3
 		while y < zone.endY do
+			table.insert(route, { u, y })
 			hold(u, y, true)
 			-- uma agarra-par ao lado da rota, nunca especial, para dar escolha às duas mãos
 			if rng:NextNumber() < 0.5 then
@@ -323,6 +550,22 @@ function LevelGenerator.build(seed: number): Level
 			end
 			y += rng:NextNumber(zone.stepMin, zone.stepMax)
 			u += rng:NextNumber(-zone.lateral, zone.lateral)
+		end
+
+		-- Fichas: um desvio da rota em cada terço da zona (agarras-ponte até a ficha; custa stamina)
+		for slot = 1, 3 do
+			local lo = math.floor(#route * (slot - 1) / 3) + 1
+			local hi = math.max(lo, math.floor(#route * slot / 3) - 1)
+			local point = route[rng:NextInteger(lo, hi)]
+			local dir = if rng:NextNumber() < 0.5 then -1 else 1
+			local dist = rng:NextNumber(8, 11)
+			local fu, fy = point[1] + dir * dist, point[2] + rng:NextNumber(0.5, 2)
+			hold(point[1] + dir * dist * 0.35, point[2] + rng:NextNumber(-0.5, 1), false)
+			hold(point[1] + dir * dist * 0.7, point[2] + rng:NextNumber(0, 1.5), false)
+			hold(fu, fy - 1.6, false)
+			local pos, inward = perimeterPoint(fu, fy, 0.15)
+			table.insert(fichaSpots, { cframe = CFrame.lookAt(pos, pos + inward), zoneIndex = index, slot = slot })
+			table.insert(holdPositions, pos)
 		end
 
 		-- Agarras extras (rotas alternativas e armadilhas)
@@ -340,6 +583,21 @@ function LevelGenerator.build(seed: number): Level
 		end
 		for _ = 1, zone.pipes or 0 do
 			makePipe(zoneFolder, zone, rng)
+		end
+		for _ = 1, zone.waterfalls or 0 do
+			makeWaterfall(zoneFolder, zone, rng)
+		end
+		for _ = 1, zone.chains or 0 do
+			-- perto da rota, para ser uma alternativa real (balançar e se lançar)
+			local point = route[rng:NextInteger(1, #route)]
+			local side = if rng:NextNumber() < 0.5 then -1 else 1
+			table.insert(holdPositions, makeChain(zoneFolder, rng, point[1] + rng:NextNumber(5, 9) * side, point[2]))
+		end
+		for _ = 1, zone.cables or 0 do
+			makeCable(zoneFolder, zone, rng)
+		end
+		for _ = 1, zone.cabins or 0 do
+			makeCabin(zoneFolder, zone, rng)
 		end
 
 		-- cenário (usa uma seed própria: mudar a arte não muda a rota)
@@ -376,6 +634,7 @@ function LevelGenerator.build(seed: number): Level
 	return {
 		folder = folder,
 		enemyFolder = enemyFolder,
+		fichaSpots = fichaSpots,
 		enemySpawns = enemySpawns,
 		lights = lights,
 		checkpoints = checkpoints,

@@ -254,7 +254,11 @@ RunService.RenderStepped:Connect(function(dt)
 		-- poeira com a cor da luz da zona
 		local zone = Zones.at(camPos.Y)
 		dust.Color = ColorSequence.new(zone.lightColor:Lerp(Color3.new(1, 1, 1), 0.6))
-		dust.Rate = if zone.id == "ventilacao" then 70 elseif zone.id == "alojamentos" then 25 else 40
+		dust.Rate = if zone.id == "ventilacao"
+			then 70
+			elseif zone.id == "alojamentos" or zone.id == "cisterna" then 20
+			elseif zone.id == "elevador" then 50
+			else 40
 	end
 
 	for _, f in nearFlickers do

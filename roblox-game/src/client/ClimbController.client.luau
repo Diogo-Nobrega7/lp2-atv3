@@ -133,6 +133,37 @@ local function puff(pos: Vector3, normal: Vector3, amount: number)
 	dust:Emit(amount)
 end
 
+-- Cortinas d'água (Cisterna) ---------------------------------------------------------------------------
+local waterfalls: { [BasePart]: boolean } = {}
+CollectionService:GetInstanceAddedSignal("Waterfall"):Connect(function(inst)
+	if inst:IsA("BasePart") then
+		waterfalls[inst] = true
+	end
+end)
+CollectionService:GetInstanceRemovedSignal("Waterfall"):Connect(function(inst)
+	waterfalls[inst :: BasePart] = nil
+end)
+for _, inst in CollectionService:GetTagged("Waterfall") do
+	if inst:IsA("BasePart") then
+		waterfalls[inst] = true
+	end
+end
+
+local function underWaterfall(pos: Vector3): boolean
+	for part in waterfalls do
+		if not part.Parent then
+			waterfalls[part] = nil
+			continue
+		end
+		local lp = part.CFrame:PointToObjectSpace(pos)
+		local half = part.Size / 2 + Vector3.new(0.8, 0, 1.5) -- folga: o corpo é mais largo que um ponto
+		if math.abs(lp.X) <= half.X and math.abs(lp.Y) <= half.Y and math.abs(lp.Z) <= half.Z then
+			return true
+		end
+	end
+	return false
+end
+
 -- Estado do personagem ----------------------------------------------------------------------------
 local humanoid: Humanoid?
 local root: BasePart?
@@ -507,6 +538,25 @@ RunService.RenderStepped:Connect(function(dt)
 	local gripSide = 0
 	local slipping = false
 	local mantleDir: Vector3? = nil
+	-- superfícies especiais: multiplicador de cansaço por mão e cabos
+	local drainHands = 0
+	local cableHands = 0
+	local heldNow = 0
+	for _, h in hands do
+		local part = h.part
+		if h.held and part then
+			heldNow += 1
+			local m = 1
+			if part:GetAttribute("Wet") then
+				m = Config.WetDrainMultiplier
+			elseif CollectionService:HasTag(part, "Cable") then
+				m = Config.CableDrainMultiplier
+				cableHands += 1
+			end
+			drainHands += m
+		end
+	end
+	local onlyOneHand = heldNow == 1
 	for _, h in hands do
 		local part = h.part
 		if h.held and part then
@@ -522,6 +572,15 @@ RunService.RenderStepped:Connect(function(dt)
 				if math.abs(lp.X) > half.X or math.abs(lp.Y) > half.Y or math.abs(lp.Z) > half.Z then
 					release(h)
 					play(sounds.slip)
+					continue
+				end
+				slipping = true
+			end
+			-- cabo com uma mão só: escorrega
+			if cableHands > 0 and onlyOneHand and CollectionService:HasTag(part, "Cable") then
+				h.localPoint += part.CFrame:VectorToObjectSpace(Vector3.new(0, -Config.CableSlideSpeed * dt, 0))
+				if math.abs(h.localPoint.X) > part.Size.X / 2 then
+					release(h)
 					continue
 				end
 				slipping = true
@@ -582,7 +641,7 @@ RunService.RenderStepped:Connect(function(dt)
 			mult *= Config.RestDrainMultiplier
 			resting = true
 		end
-		stamina -= Config.StaminaDrainPerHand * count * mult * dt
+		stamina -= Config.StaminaDrainPerHand * math.max(drainHands, count) * mult * dt
 		groundedTime = 0
 		if stamina <= 0 then
 			stamina = 0
@@ -599,6 +658,17 @@ RunService.RenderStepped:Connect(function(dt)
 	else
 		groundedTime = 0
 	end
+
+	-- cortina d'água: cansa quem está embaixo e empurra quem está solto
+	local wet = alive and underWaterfall(camCF.Position)
+	if wet then
+		if count > 0 then
+			stamina = math.max(0, stamina - Config.WaterfallDrain * dt)
+		elseif root and velocity.Y > -60 then
+			root.AssemblyLinearVelocity -= Vector3.new(0, Config.WaterfallPush * dt, 0)
+		end
+	end
+	player:SetAttribute("UnderWater", wet)
 
 	staminaFrac = stamina / Config.StaminaMax
 	if sounds.breath then

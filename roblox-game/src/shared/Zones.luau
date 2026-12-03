@@ -20,6 +20,13 @@ export type Zone = {
 	pipes: number?, -- canos quentes (não agarráveis, machucam)
 	pendurados: number?, -- inimigo: anda quando ninguém olha (ver IA_INIMIGOS.md)
 	rastejantes: number?, -- inimigo: cego, caça pelo som
+	wetChance: number?, -- agarras molhadas (cansam mais rápido; brilham e pingam)
+	waterfalls: number?, -- cortinas d'água: empurram para baixo e cansam quem passa por elas
+	chains: number?, -- correntes com gancho que balançam (agarra pendular)
+	cables: number?, -- cabos verticais de aço: agarráveis em qualquer ponto, mas escorregam com uma mão só
+	cabins: number?, -- cabines de elevador que sobem e descem (agarre e seja levado)
+	capataz: boolean?, -- o Capataz patrulha esta zona com o holofote (ver IA_INIMIGOS.md)
+	swarm: boolean?, -- o Enxame aparece nesta zona (atraído pela lanterna)
 
 	holdMaterial: Enum.Material,
 	holdColor: Color3,
@@ -32,7 +39,7 @@ export type Zone = {
 	fogEnd: number,
 
 	-- Arte (ver ARTE.md)
-	holdStyle: string, -- "rock" | "plank" | "plate" | "concrete" | "rung": forma das agarras
+	holdStyle: string, -- "rock" | "plank" | "plate" | "concrete" | "valve" | "bracket" | "rung": forma das agarras
 	tint: Color3, -- gradação de cor da tela nesta zona
 	lightColor: Color3, -- cor das luzes de cenário
 	accent: Color3, -- cor de destaque (faixas, placas)
@@ -106,6 +113,7 @@ local Zones: { Zone } = {
 		pipes = 10,
 		rastejantes = 3,
 		pendurados = 1, -- a "primeira aparição" (ver ROTEIRO, Usina)
+		capataz = true,
 		holdMaterial = Enum.Material.DiamondPlate,
 		holdColor = Color3.fromRGB(140, 140, 130),
 		wallMaterial = Enum.Material.CorrodedMetal,
@@ -119,11 +127,41 @@ local Zones: { Zone } = {
 		accent = Color3.fromRGB(220, 180, 40),
 	},
 	{
+		id = "cisterna",
+		title = "A CISTERNA",
+		subtitle = "A água que resfriava a usina. Tudo aqui escorrega.",
+		startY = 850,
+		endY = 1150,
+		stepMin = 3,
+		stepMax = 4.3,
+		lateral = 4,
+		extraHolds = 2.5,
+		crumbleChance = 0.06,
+		movingChance = 0.04,
+		wetChance = 0.45,
+		waterfalls = 6,
+		chains = 6,
+		beamEvery = 75,
+		rastejantes = 2,
+		pendurados = 2,
+		holdMaterial = Enum.Material.Concrete,
+		holdColor = Color3.fromRGB(88, 104, 100),
+		wallMaterial = Enum.Material.Slate,
+		wallColor = Color3.fromRGB(26, 36, 34),
+		ambient = Color3.fromRGB(10, 22, 22),
+		fogColor = Color3.fromRGB(3, 10, 10),
+		fogEnd = 75,
+		holdStyle = "valve",
+		tint = Color3.fromRGB(205, 240, 232),
+		lightColor = Color3.fromRGB(120, 230, 210),
+		accent = Color3.fromRGB(60, 150, 140),
+	},
+	{
 		id = "alojamentos",
 		title = "OS ALOJAMENTOS",
 		subtitle = "Eles ainda estão aqui. Não olhe por muito tempo.",
-		startY = 850,
-		endY = 1200,
+		startY = 1150,
+		endY = 1500,
 		stepMin = 3.2,
 		stepMax = 4.6,
 		lateral = 4,
@@ -146,11 +184,40 @@ local Zones: { Zone } = {
 		accent = Color3.fromRGB(120, 130, 140),
 	},
 	{
+		id = "elevador",
+		title = "O POÇO DO ELEVADOR",
+		subtitle = "Os cabos ainda aguentam. Alguns.",
+		startY = 1500,
+		endY = 1800,
+		stepMin = 3.4,
+		stepMax = 4.8,
+		lateral = 4.5,
+		extraHolds = 1.5,
+		crumbleChance = 0.12,
+		movingChance = 0.08,
+		cables = 6,
+		cabins = 1,
+		beamEvery = 85,
+		pendurados = 4,
+		rastejantes = 2,
+		holdMaterial = Enum.Material.Metal,
+		holdColor = Color3.fromRGB(120, 108, 92),
+		wallMaterial = Enum.Material.Brick,
+		wallColor = Color3.fromRGB(52, 36, 30),
+		ambient = Color3.fromRGB(24, 18, 14),
+		fogColor = Color3.fromRGB(8, 6, 5),
+		fogEnd = 90,
+		holdStyle = "bracket",
+		tint = Color3.fromRGB(255, 236, 215),
+		lightColor = Color3.fromRGB(255, 215, 160),
+		accent = Color3.fromRGB(170, 40, 35),
+	},
+	{
 		id = "ventilacao",
 		title = "O DUTO DE VENTILAÇÃO",
 		subtitle = "Ar frio vem de cima. A saída é logo ali.",
-		startY = 1200,
-		endY = 1600,
+		startY = 1800,
+		endY = 2200,
 		stepMin = 3.8,
 		stepMax = 5.2,
 		lateral = 5,
@@ -160,6 +227,7 @@ local Zones: { Zone } = {
 		beamEvery = 100,
 		pendurados = 3,
 		rastejantes = 2,
+		swarm = true,
 		holdMaterial = Enum.Material.Metal,
 		holdColor = Color3.fromRGB(170, 175, 180),
 		wallMaterial = Enum.Material.Metal,

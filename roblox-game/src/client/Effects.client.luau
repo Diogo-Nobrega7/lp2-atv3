@@ -275,9 +275,12 @@ RunService:BindToRenderStep("ClimbEffects", Enum.RenderPriority.Camera.Value + 1
 	-- gradação de cor da zona (ver Zones.tint), puxada para o vermelho no perigo/susto
 	local zoneTint = if y > topY + 2 then Color3.fromRGB(255, 240, 230) else Zones.at(y).tint
 	gradeTint = dampColor(gradeTint, zoneTint, 1.2, dt)
-	cc.TintColor = gradeTint:Lerp(Color3.fromRGB(255, 120, 120), math.max(danger * 0.6, flash))
+	local underWater = player:GetAttribute("UnderWater") == true
+	cc.TintColor = gradeTint
+		:Lerp(Color3.fromRGB(170, 215, 230), if underWater then 0.5 else 0)
+		:Lerp(Color3.fromRGB(255, 120, 120), math.max(danger * 0.6, flash))
 	bloom.Intensity = damp(bloom.Intensity, 0.7 + danger * 0.5 + flash, 4, dt)
-	blur.Size = damp(blur.Size, tired * 6 + flash * 10, 8, dt)
+	blur.Size = damp(blur.Size, tired * 6 + flash * 10 + (if underWater then 5 else 0), 8, dt)
 
 	-- FOV: soco no impulso e no susto
 	local launchedAt = (player:GetAttribute("LaunchedAt") :: number?) or 0

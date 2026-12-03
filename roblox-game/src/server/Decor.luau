@@ -602,13 +602,163 @@ local function dressVentilacao(ctx: Ctx)
 	spot.Parent = sky
 end
 
+-- Zona: Cisterna --------------------------------------------------------------------------------------------
+
+local function dressCisterna(ctx: Ctx)
+	local zone, rng = ctx.zone, ctx.rng
+	-- marcas de nível d'água: faixas de limo verde em alturas diferentes
+	local y = zone.startY + rng:NextNumber(10, 25)
+	while y < zone.endY - 8 do
+		wallBand(ctx, y, rng:NextNumber(1.5, 4), 0.06, Color3.fromRGB(34, 58, 44), Enum.Material.Slate)
+		y += rng:NextNumber(30, 60)
+	end
+	-- limo escorrendo
+	for _ = 1, 40 do
+		local u, yy = rng:NextNumber(0, PERIMETER), rng:NextNumber(zone.startY, zone.endY)
+		local p = prop(
+			ctx.parent,
+			"Algae",
+			Vector3.new(rng:NextNumber(0.6, 2), rng:NextNumber(3, 12), 0.06),
+			wallFrame(u, yy, 0.07),
+			shade(Color3.fromRGB(40, 70, 50), rng, 0.2),
+			Enum.Material.Slate
+		)
+		p.CastShadow = false
+	end
+	-- anéis de tanque rebitados
+	for _ = 1, 3 do
+		local yy = rng:NextNumber(zone.startY + 20, zone.endY - 20)
+		wallBand(ctx, yy, 0.8, 0.4, Color3.fromRGB(70, 74, 70), Enum.Material.CorrodedMetal)
+	end
+	-- medidores de nível (tubos de vidro com "água" e escala)
+	for _ = 1, 5 do
+		local u, yy = clearSpot(ctx, 3, zone.startY + 8, zone.endY - 8)
+		if u and yy then
+			local cf = wallFrame(u, yy, 0.4)
+			prop(ctx.parent, "GaugeTube", Vector3.new(0.5, 6, 0.5), cf, Color3.fromRGB(170, 200, 200), Enum.Material.Glass).Transparency = 0.5
+			local level = rng:NextNumber(0.5, 4)
+			local water = prop(ctx.parent, "GaugeWater", Vector3.new(0.35, level, 0.35), cf * CFrame.new(0, -3 + level / 2, 0), zone.lightColor, Enum.Material.Neon)
+			water.Transparency = 0.4
+			for k = -2, 2 do
+				prop(ctx.parent, "GaugeMark", Vector3.new(0.5, 0.06, 0.04), cf * CFrame.new(0.55, k * 1.2, 0.1), Color3.fromRGB(200, 190, 160), Enum.Material.SmoothPlastic)
+			end
+		end
+	end
+	-- registros de volante grandes (decorativos) e canos verdes
+	for _ = 1, 8 do
+		local u, yy = clearSpot(ctx, 3.5, zone.startY + 5, zone.endY - 5)
+		if u and yy then
+			local cf = wallFrame(u, yy, 0.6)
+			cylinder(ctx.parent, "ValvePipe", 1.2, 0.9, cf, Color3.fromRGB(50, 80, 70), Enum.Material.CorrodedMetal)
+			local wheelCF = cf * CFrame.new(0, 0, -0.8)
+			cylinder(ctx.parent, "ValveWheel", 0.15, 2.2, wheelCF, Color3.fromRGB(150, 40, 35), Enum.Material.Metal)
+		end
+	end
+	-- luzes ciano protegidas (de navio)
+	for i = 1, 9 do
+		local u, yy = clearSpot(ctx, 2.5, zone.startY + 4, zone.endY - 4)
+		if u and yy then
+			local cf = wallFrame(u, yy, 0.3)
+			prop(ctx.parent, "LampCage", Vector3.new(0.9, 1.1, 0.6), cf, Color3.fromRGB(40, 50, 48), Enum.Material.DiamondPlate)
+			local bulb = prop(ctx.parent, "LampBulb", Vector3.new(0.6, 0.7, 0.3), cf * CFrame.new(0, 0, -0.3), zone.lightColor, Enum.Material.Neon)
+			addLight(bulb, zone.lightColor, 18, 1.2, if i % 3 == 0 then "pulse" else nil, i % 3 == 1)
+		end
+	end
+	-- goteira geral no ar (pingos caindo pelo poço)
+	local anchor = prop(ctx.parent, "DripAnchor", Vector3.new(W - 4, 1, W - 4), CFrame.new(0, zone.endY - 2, 0), Color3.new(), Enum.Material.SmoothPlastic)
+	anchor.Transparency = 1
+	local drip = Instance.new("ParticleEmitter")
+	drip.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	drip.Color = ColorSequence.new(Color3.fromRGB(170, 220, 215))
+	drip.Size = NumberSequence.new(0.07)
+	drip.Squash = NumberSequence.new(-1)
+	drip.Lifetime = NumberRange.new(5, 7)
+	drip.Rate = 25
+	drip.Speed = NumberRange.new(0, 0)
+	drip.Acceleration = Vector3.new(0, -12, 0)
+	drip.LightInfluence = 1
+	drip.Shape = Enum.ParticleEmitterShape.Box
+	drip.Parent = anchor
+end
+
+-- Zona: Poço do Elevador --------------------------------------------------------------------------------------
+
+local function dressElevador(ctx: Ctx)
+	local zone, rng = ctx.zone, ctx.rng
+	-- trilhos-guia verticais em duas paredes opostas
+	for _, u in { PERIMETER * 0.125 + rng:NextNumber(-6, 6), PERIMETER * 0.625 + rng:NextNumber(-6, 6) } do
+		for _, du in { -2.5, 2.5 } do
+			local cf = wallFrame(u + du, zone.startY + (zone.endY - zone.startY) / 2, 0.35)
+			prop(ctx.parent, "GuideRail", Vector3.new(0.4, zone.endY - zone.startY, 0.6), cf, Color3.fromRGB(80, 78, 74), Enum.Material.Metal).CastShadow = false
+		end
+	end
+	-- portas de pavimento (cada uma com número de andar), a cada ~25 studs
+	local floorNumber = -24
+	local y = zone.startY + 12
+	while y < zone.endY - 8 do
+		local u = rng:NextNumber(0, PERIMETER)
+		if isClear(ctx, (WallSpace.point(u, y, 1)), 4) then
+			local cf = wallFrame(u, y, 0.1)
+			prop(ctx.parent, "LandingFrame", Vector3.new(5, 7.5, 0.3), cf, Color3.fromRGB(110, 100, 85), Enum.Material.Metal)
+			for _, side in { -1, 1 } do
+				prop(ctx.parent, "LandingDoor", Vector3.new(2.1, 7, 0.2), cf * CFrame.new(side * 1.15, -0.1, -0.12), Color3.fromRGB(150, 135, 105), Enum.Material.Metal)
+			end
+			local plate = prop(ctx.parent, "FloorPlate", Vector3.new(1.4, 0.8, 0.06), cf * CFrame.new(0, 4.4, -0.2), Color3.fromRGB(30, 30, 30), Enum.Material.SmoothPlastic)
+			local gui = Instance.new("SurfaceGui")
+			gui.Face = Enum.NormalId.Front
+			gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+			gui.PixelsPerStud = 60
+			gui.Parent = plate
+			local label = Instance.new("TextLabel")
+			label.Size = UDim2.fromScale(1, 1)
+			label.BackgroundTransparency = 1
+			label.Font = Enum.Font.SpecialElite
+			label.TextScaled = true
+			label.TextColor3 = Color3.fromRGB(230, 200, 120)
+			label.Text = tostring(floorNumber)
+			label.Parent = gui
+			-- lâmpada de chamada acima da porta
+			local call = prop(ctx.parent, "CallLamp", Vector3.new(0.4, 0.4, 0.1), cf * CFrame.new(0, 5.1, -0.2), zone.accent, Enum.Material.Neon)
+			addLight(call, zone.accent, 8, 0.8, "pulse")
+		end
+		floorNumber += 1
+		y += rng:NextNumber(22, 28)
+	end
+	-- contrapeso parado (bloco pesado num trilho)
+	for _ = 1, 2 do
+		local u, yy = clearSpot(ctx, 4, zone.startY + 20, zone.endY - 20)
+		if u and yy then
+			local cf = wallFrame(u, yy, 1)
+			prop(ctx.parent, "Counterweight", Vector3.new(3, 5, 1.4), cf, Color3.fromRGB(60, 58, 54), Enum.Material.CorrodedMetal)
+			prop(ctx.parent, "CounterStripe", Vector3.new(3.05, 0.5, 1.45), cf * CFrame.new(0, 1.5, 0), zone.accent, Enum.Material.SmoothPlastic)
+		end
+	end
+	-- lâmpadas incandescentes em gaiola
+	for i = 1, 10 do
+		local u, yy = clearSpot(ctx, 2.5, zone.startY + 4, zone.endY - 4)
+		if u and yy then
+			local cf = wallFrame(u, yy, 0.3)
+			prop(ctx.parent, "Socket", Vector3.new(0.4, 0.4, 0.5), cf, Color3.fromRGB(35, 30, 26), Enum.Material.Metal)
+			local bulb = prop(ctx.parent, "Bulb", Vector3.new(0.45, 0.6, 0.45), cf * CFrame.new(0, -0.35, -0.3), zone.lightColor, Enum.Material.Neon)
+			addLight(bulb, zone.lightColor, 17, 1.1, if i % 3 == 0 then "candle" elseif i % 5 == 0 then "broken" else nil, i % 4 == 0)
+		end
+	end
+	-- casa de máquinas no topo: polia grande
+	local pulleyCF = CFrame.new(0, zone.endY - 6, 0) * CFrame.Angles(0, 0, math.pi / 2)
+	local m = model(ctx.parent, "Pulley")
+	cylinder(m, "PulleyWheel", 0.8, 9, pulleyCF * CFrame.Angles(0, math.pi / 2, 0), Color3.fromRGB(90, 84, 76), Enum.Material.Metal)
+	prop(m, "PulleyBeam", Vector3.new(W, 1, 1.2), CFrame.new(0, zone.endY - 6, 0), Color3.fromRGB(60, 56, 50), Enum.Material.Metal)
+end
+
 -- API ---------------------------------------------------------------------------------------------------------
 
 local DRESSERS: { [string]: (Ctx) -> () } = {
 	camara = dressCamara,
 	galerias = dressGalerias,
 	usina = dressUsina,
+	cisterna = dressCisterna,
 	alojamentos = dressAlojamentos,
+	elevador = dressElevador,
 	ventilacao = dressVentilacao,
 }
 

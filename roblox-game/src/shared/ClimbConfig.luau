@@ -41,6 +41,13 @@ local ClimbConfig = {
 	SlipSpeed = 1.6, -- studs/s de escorregão com stamina perto de zero
 	ExhaustedLockout = 0.8, -- segundos sem conseguir agarrar depois de esgotar
 
+	-- Superfícies especiais ----------------------------------------------------------------------
+	WetDrainMultiplier = 1.7, -- agarra molhada (Cisterna) cansa mais
+	CableDrainMultiplier = 1.25, -- cabo de aço (Poço do Elevador)
+	CableSlideSpeed = 2.6, -- com uma mão só no cabo, escorrega para baixo (studs/s)
+	WaterfallDrain = 12, -- stamina/s extra embaixo de uma cortina d'água
+	WaterfallPush = 30, -- velocidade para baixo empurrada pela água (studs/s²) quando solto
+
 	-- Impulso (Espaço segurando a parede; segure para carregar) -----------------------------------
 	LaunchMinSpeed = 24, -- toque rápido
 	LaunchMaxSpeed = 46, -- carregado ao máximo

@@ -248,7 +248,7 @@ introTitle.Parent = intro
 local INTRO_TEXT = {
 	"14 DE AGOSTO DE 1986 · 03:12",
 	"ESTAÇÃO DE PERFURAÇÃO POÇO-7",
-	"448 METROS ABAIXO DA SUPERFÍCIE",
+	"616 METROS ABAIXO DA SUPERFÍCIE",
 }
 local introToken = 0
 
