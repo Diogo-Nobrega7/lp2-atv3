@@ -18,7 +18,8 @@ export type Zone = {
 	movingChance: number, -- chance de uma agarra deslizar
 	beamEvery: number?, -- vigas atravessando o poço (pontos de descanso); nil = nenhuma
 	pipes: number?, -- canos quentes (não agarráveis, machucam)
-	watchers: number?, -- "Pendurados" (susto local)
+	pendurados: number?, -- inimigo: anda quando ninguém olha (ver IA_INIMIGOS.md)
+	rastejantes: number?, -- inimigo: cego, caça pelo som
 
 	holdMaterial: Enum.Material,
 	holdColor: Color3,
@@ -66,6 +67,7 @@ local Zones: { Zone } = {
 		crumbleChance = 0.25,
 		movingChance = 0,
 		beamEvery = 55,
+		rastejantes = 2,
 		holdMaterial = Enum.Material.WoodPlanks,
 		holdColor = Color3.fromRGB(110, 80, 50),
 		wallMaterial = Enum.Material.Slate,
@@ -88,6 +90,8 @@ local Zones: { Zone } = {
 		movingChance = 0.3,
 		beamEvery = 80,
 		pipes = 10,
+		rastejantes = 3,
+		pendurados = 1, -- a "primeira aparição" (ver ROTEIRO, Usina)
 		holdMaterial = Enum.Material.DiamondPlate,
 		holdColor = Color3.fromRGB(140, 140, 130),
 		wallMaterial = Enum.Material.CorrodedMetal,
@@ -109,7 +113,8 @@ local Zones: { Zone } = {
 		crumbleChance = 0.15,
 		movingChance = 0.1,
 		beamEvery = 90,
-		watchers = 12,
+		pendurados = 9,
+		rastejantes = 1,
 		holdMaterial = Enum.Material.Concrete,
 		holdColor = Color3.fromRGB(95, 95, 100),
 		wallMaterial = Enum.Material.Concrete,
@@ -131,6 +136,8 @@ local Zones: { Zone } = {
 		crumbleChance = 0.12,
 		movingChance = 0.2,
 		beamEvery = 100,
+		pendurados = 3,
+		rastejantes = 2,
 		holdMaterial = Enum.Material.Metal,
 		holdColor = Color3.fromRGB(170, 175, 180),
 		wallMaterial = Enum.Material.Metal,

@@ -89,6 +89,13 @@ roblox-game/
 - [ ] **Testar no Studio e ajustar os números** (`ClimbConfig`, `GameConfig`, `Zones`)
 - [ ] Escolher sons na Creator Store e preencher os IDs
 
+**Fase 1.5: IA dos inimigos** ✅ código (ver `IA_INIMIGOS.md`)
+- [x] Sentidos (olhar + ruído), Diretor de ritmo, Maré do Breu
+- [x] Pendurado (anda quando ninguém olha) e Rastejante (cego, caça pelo som)
+- [x] Debug visual (`workspace:SetAttribute("DebugAI", true)`)
+- [ ] Testar com o roteiro de teste da seção 8 do `IA_INIMIGOS.md` e ajustar `AIConfig`
+- [ ] Próximos: Eco, Gavinhas do Breu, Capataz, Enxame
+
 **Fase 2: história** (ver `ROTEIRO.md`)
 - [ ] Sistema de rádio da Celina (falas por gatilho de altura/evento)
 - [ ] Fichas de turno colecionáveis + tela de leitura

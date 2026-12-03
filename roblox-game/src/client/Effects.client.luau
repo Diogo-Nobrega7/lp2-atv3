@@ -3,7 +3,9 @@
 --   * clima por zona (luz ambiente e neblina mudam suavemente com a altura; amanhecer na superfície)
 --   * pós-processamento reage à stamina e à proximidade do Breu (dessatura, escurece, treme)
 --   * soco de FOV ao dar impulso
---   * "Pendurados": viram para você; se você encarar por muito tempo ou chegar perto, eles somem com um susto
+--   * reação a inimigos: ataques (flash, tremor), "encarada" num Pendurado (distorção crescente),
+--     Rastejante caçando por perto (guincho), Maré do Breu (terremoto)
+-- A IA em si roda no servidor (server/AI); aqui só existe o que o jogador sente.
 
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
@@ -14,20 +16,25 @@ local SoundService = game:GetService("SoundService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
 local Zones = require(Shared:WaitForChild("Zones"))
 
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
 
--- IDs de som dos sustos (vazio = sem som)
-local SCARE_SOUND_ID = ""
-local DRONE_SOUND_ID = "" -- zumbido grave em loop, sobe quando o Breu está perto
+-- IDs de som (vazio = sem som). Escolha na Creator Store.
+local SOUND_IDS = {
+	Scream = "", -- grito do Pendurado
+	Grab = "", -- agarrão do Pendurado
+	Bite = "", -- mordida do Rastejante
+	Screech = "", -- Rastejante começou a caçar por perto
+	Rumble = "", -- Maré do Breu chegando
+	Drone = "", -- zumbido grave em loop, sobe quando o Breu está perto
+}
 
 local BASE_FOV = 75
-local STARE_TIME = 2.5 -- segundos encarando um Pendurado até ele "reagir"
-local STARE_DOT = 0.985
-local STARE_RANGE = 60
-local VANISH_RANGE = 14
+local STARE_EFFECT_RANGE = 70
+local SCREECH_RANGE = 45
 
 -- Iluminação base ---------------------------------------------------------------------------------
 Lighting.ClockTime = 0
@@ -56,8 +63,14 @@ local function sound(id: string, looped: boolean): Sound?
 	s.Parent = SoundService
 	return s
 end
-local scareSound = sound(SCARE_SOUND_ID, false)
-local drone = sound(DRONE_SOUND_ID, true)
+local sfx = {
+	grito = sound(SOUND_IDS.Scream, false),
+	agarrao = sound(SOUND_IDS.Grab, false),
+	mordida = sound(SOUND_IDS.Bite, false),
+	screech = sound(SOUND_IDS.Screech, false),
+	rumble = sound(SOUND_IDS.Rumble, false),
+}
+local drone = sound(SOUND_IDS.Drone, true)
 if drone then
 	drone:Play()
 end
@@ -78,81 +91,73 @@ local function dampColor(current: Color3, target: Color3, speed: number, dt: num
 	return current:Lerp(target, 1 - math.exp(-speed * dt))
 end
 
--- Pendurados --------------------------------------------------------------------------------------
-type Watcher = { model: Model, home: CFrame, stare: number, gone: boolean }
-local watchers: { [Model]: Watcher } = {}
-
-local function addWatcher(inst: Instance)
-	if inst:IsA("Model") and inst.PrimaryPart then
-		watchers[inst] = { model = inst, home = inst:GetPivot(), stare = 0, gone = false }
+local function playSfx(s: Sound?, volume: number)
+	if s then
+		s.Volume = volume
+		s.PlaybackSpeed = 0.9 + math.random() * 0.2
+		s:Play()
 	end
-end
-CollectionService:GetInstanceAddedSignal("Pendurado"):Connect(addWatcher)
-CollectionService:GetInstanceRemovedSignal("Pendurado"):Connect(function(inst)
-	watchers[inst :: Model] = nil
-end)
-for _, inst in CollectionService:GetTagged("Pendurado") do
-	addWatcher(inst)
 end
 
 local flash = 0 -- 0..1, flash vermelho do susto
 local fovKick = 0
+local quake = 0 -- 0..1, terremoto da Maré
 
-local function vanish(w: Watcher, scare: boolean)
-	w.gone = true
-	for _, d in w.model:GetDescendants() do
-		if d:IsA("BasePart") then
-			d.LocalTransparencyModifier = 1
-			d.Transparency = 1
-		end
-	end
-	if scare then
+-- Ataques -----------------------------------------------------------------------------------------
+Remotes.get(Remotes.Names.EnemyHit).OnClientEvent:Connect(function(kind: string)
+	if kind == "grito" then
+		flash = math.max(flash, 0.7)
+		fovKick = math.max(fovKick, 8)
+	else
 		flash = 1
-		fovKick = math.max(fovKick, 12)
-		if scareSound then
-			scareSound.Volume = 1
-			scareSound.PlaybackSpeed = 0.9 + math.random() * 0.2
-			scareSound:Play()
-		end
-		player:SetAttribute("ScareAt", os.clock())
+		fovKick = math.max(fovKick, 14)
 	end
+	playSfx(sfx[kind], 1)
+end)
+
+-- Maré do Breu --------------------------------------------------------------------------------------
+local surgePhase = "end"
+Remotes.get(Remotes.Names.Surge).OnClientEvent:Connect(function(phase: string)
+	surgePhase = phase
+	if phase == "warn" then
+		playSfx(sfx.rumble, 1)
+	end
+end)
+
+-- Inimigos por perto ----------------------------------------------------------------------------------
+-- Pendurado: o servidor publica "Stare" (0..1) = quanto falta para ele gritar. A tela distorce junto.
+local function stareLevel(camPos: Vector3): number
+	local m = 0
+	for _, model in CollectionService:GetTagged("Pendurado") do
+		if model:IsA("Model") and model.PrimaryPart then
+			local stare = (model:GetAttribute("Stare") :: number?) or 0
+			if stare > m and (model.PrimaryPart.Position - camPos).Magnitude < STARE_EFFECT_RANGE then
+				m = stare
+			end
+		end
+	end
+	return m
 end
 
-local function updateWatchers(dt: number, camPos: Vector3, look: Vector3): number
-	local maxStare = 0
-	for _, w in watchers do
-		if w.gone or not w.model.Parent then
-			continue
-		end
-		local pos = w.home.Position
-		local offset = camPos - pos
-		local dist = offset.Magnitude
-		if dist > 120 then
-			continue
-		end
-		-- vira o corpo para o jogador (só no eixo vertical, continua "grudado" na parede)
-		local flat = Vector3.new(offset.X, 0, offset.Z)
-		if flat.Magnitude > 0.1 then
-			w.model:PivotTo(CFrame.lookAt(pos, pos + flat))
-		end
-		if dist < VANISH_RANGE then
-			vanish(w, true)
-			continue
-		end
-		-- encarar
-		local toWatcher = (pos - camPos).Unit
-		if dist < STARE_RANGE and look:Dot(toWatcher) > STARE_DOT then
-			w.stare += dt
-			if w.stare >= STARE_TIME then
-				vanish(w, true)
-				continue
-			end
-		else
-			w.stare = math.max(0, w.stare - dt * 2)
-		end
-		maxStare = math.max(maxStare, w.stare / STARE_TIME)
+-- Rastejante: guincho quando começa a caçar perto de você
+local function hookCrawler(inst: Instance)
+	if not inst:IsA("Model") then
+		return
 	end
-	return maxStare
+	local model = inst
+	model:GetAttributeChangedSignal("State"):Connect(function()
+		if model:GetAttribute("State") ~= "Hunt" or not model.PrimaryPart then
+			return
+		end
+		if (model.PrimaryPart.Position - camera.CFrame.Position).Magnitude < SCREECH_RANGE then
+			playSfx(sfx.screech, 0.9)
+			fovKick = math.max(fovKick, 5)
+		end
+	end)
+end
+CollectionService:GetInstanceAddedSignal("Rastejante"):Connect(hookCrawler)
+for _, inst in CollectionService:GetTagged("Rastejante") do
+	hookCrawler(inst)
 end
 
 -- Loop --------------------------------------------------------------------------------------------
@@ -196,7 +201,11 @@ RunService:BindToRenderStep("ClimbEffects", Enum.RenderPriority.Camera.Value + 1
 	local tired = math.clamp(1 - stamina / 0.35, 0, 1)
 
 	-- Pendurados
-	local stare = updateWatchers(dt, camPos, camCF.LookVector)
+	local stare = stareLevel(camPos)
+
+	-- Maré: tremor crescente no aviso, forte durante a arrancada
+	local quakeTarget = if surgePhase == "warn" then 0.5 elseif surgePhase == "start" then 0.8 else 0
+	quake = damp(quake, quakeTarget, 3, dt)
 
 	-- pós-processamento
 	flash = math.max(0, flash - dt * 2.5)
@@ -216,7 +225,7 @@ RunService:BindToRenderStep("ClimbEffects", Enum.RenderPriority.Camera.Value + 1
 	camera.FieldOfView = BASE_FOV + fovKick + danger * 6
 
 	-- tremor de câmera quando o Breu está muito perto ou no susto
-	local shake = danger * danger * 0.35 + flash * 0.6
+	local shake = danger * danger * 0.35 + flash * 0.6 + quake * 0.5
 	if shake > 0.01 then
 		local t = os.clock() * 30
 		camera.CFrame = camCF

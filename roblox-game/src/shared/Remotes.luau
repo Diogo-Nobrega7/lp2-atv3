@@ -36,10 +36,29 @@ function Remotes.get(name: string): RemoteEvent
 	return f:WaitForChild(name) :: RemoteEvent
 end
 
+-- Versão "não confiável" (UnreliableRemoteEvent): pode perder pacotes, ideal para dados contínuos.
+function Remotes.getUnreliable(name: string): UnreliableRemoteEvent
+	local f = folder()
+	if RunService:IsServer() then
+		local existing = f:FindFirstChild(name)
+		if existing then
+			return existing :: UnreliableRemoteEvent
+		end
+		local ev = Instance.new("UnreliableRemoteEvent")
+		ev.Name = name
+		ev.Parent = f
+		return ev
+	end
+	return f:WaitForChild(name) :: UnreliableRemoteEvent
+end
+
 -- Nomes usados no jogo (evita erro de digitação)
 Remotes.Names = {
 	Announce = "Announce", -- servidor -> cliente: (texto, duração, estilo)
 	GripPart = "GripPart", -- cliente -> servidor: (peça) avisa que agarrou (para agarras que quebram)
+	AIReport = "AIReport", -- cliente -> servidor (unreliable): (direção do olhar, ruído 0..1) ~10x/s
+	EnemyHit = "EnemyHit", -- servidor -> cliente: (tipo, stamina perdida, mãos soltas, posição de origem, empurrão)
+	Surge = "Surge", -- servidor -> todos: (fase "warn" | "start" | "end") da Maré do Breu
 }
 
 return Remotes

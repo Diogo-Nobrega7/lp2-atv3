@@ -14,6 +14,7 @@ local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Zones = require(Shared:WaitForChild("Zones"))
 
+local AIManager = require(script.Parent:WaitForChild("AI"):WaitForChild("AIManager"))
 local Hazards = require(script.Parent:WaitForChild("Hazards"))
 local LevelGenerator = require(script.Parent:WaitForChild("LevelGenerator"))
 local Progress = require(script.Parent:WaitForChild("Progress"))
@@ -24,6 +25,7 @@ local announce = Remotes.get(Remotes.Names.Announce)
 Players.CharacterAutoLoads = false
 Progress.init()
 Hazards.init()
+AIManager.init()
 Threat.reset()
 
 local level: LevelGenerator.Level? = nil
@@ -132,6 +134,8 @@ for _, player in Players:GetPlayers() do
 	task.spawn(onPlayerAdded, player)
 end
 
+local lastAIWarn = 0
+
 -- Verificações por frame: altura, checkpoints, morte pelo Breu, chegada à superfície
 RunService.Heartbeat:Connect(function(dt)
 	if workspace:GetAttribute("RoundState") ~= "Climbing" or not level then
@@ -139,6 +143,7 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 	local threatY = Threat.getY()
 	local lowest: number? = nil
+	local heights: { [Player]: number } = {}
 	for _, player in Players:GetPlayers() do
 		if not player:GetAttribute("Alive") or player:GetAttribute("Finished") then
 			continue
@@ -164,9 +169,20 @@ RunService.Heartbeat:Connect(function(dt)
 			announce:FireAllClients(player.DisplayName .. " chegou à superfície!", 4, "win")
 		else
 			lowest = if lowest then math.min(lowest, y) else y
+			heights[player] = y
 		end
 	end
 	Threat.step(dt, lowest, level.topY + 4)
+
+	-- IA por último e protegida: um erro num inimigo não pode travar o Breu nem as checagens acima
+	local ok, err = pcall(AIManager.step, dt, lowest, heights)
+	if not ok then
+		local now = os.clock()
+		if now - lastAIWarn > 5 then
+			lastAIWarn = now
+			warn("[AI] erro:", err)
+		end
+	end
 end)
 
 local function anyoneClimbing(): boolean
@@ -197,6 +213,7 @@ local function runRound()
 	level = LevelGenerator.build(math.random(1, 2 ^ 30))
 	workspace:SetAttribute("TopY", (level :: LevelGenerator.Level).topY)
 	Threat.reset()
+	AIManager.reset(level)
 
 	for _, player in Players:GetPlayers() do
 		prepareForRound(player)

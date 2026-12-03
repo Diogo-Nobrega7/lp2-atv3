@@ -160,7 +160,7 @@ local announceLabel = label({
 	Text = "",
 })
 local announceToken = 0
-Remotes.get(Remotes.Names.Announce).OnClientEvent:Connect(function(text: string, duration: number, style: string)
+local function showAnnounce(text: string, duration: number, style: string)
 	announceToken += 1
 	local my = announceToken
 	announceLabel.Text = text
@@ -172,6 +172,13 @@ Remotes.get(Remotes.Names.Announce).OnClientEvent:Connect(function(text: string,
 			fade({ announceLabel }, false, 0.8)
 		end
 	end)
+end
+Remotes.get(Remotes.Names.Announce).OnClientEvent:Connect(showAnnounce)
+
+Remotes.get(Remotes.Names.Surge).OnClientEvent:Connect(function(phase: string)
+	if phase == "warn" and player:GetAttribute("Alive") then
+		showAnnounce("O poço treme... o Breu vai avançar!", 3, "danger")
+	end
 end)
 
 -- Espectador ------------------------------------------------------------------------------------

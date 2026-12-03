@@ -15,7 +15,7 @@ Você é **o(a) técnico(a) de manutenção do turno da noite**. Estava na Câma
 
 ### Tom
 - Terror de atmosfera: escuro, som, escala, cansaço. **Sem sangue, sem gore** (público 13+).
-- O medo vem de três lugares: **a queda** (física), **o Breu** (tempo) e **os Pendurados** (o desconhecido).
+- O medo vem de três lugares: **a queda** (física), **o Breu** (tempo) e **as coisas nas paredes** (o desconhecido). A IA de cada uma está em `IA_INIMIGOS.md`.
 - Estética "fita VHS de arquivo da estatal": placas pintadas à mão, lâmpadas de sódio, concreto, ferrugem, fichas datilografadas.
 
 ### Pilares de design
@@ -33,7 +33,8 @@ Você é **o(a) técnico(a) de manutenção do turno da noite**. Estava na Câma
 | **Você** | Técnico(a) de manutenção, sem nome, sem rosto. Só as mãos (luvas gastas). | Primeira pessoa. |
 | **Dona Celina** | Operadora de rádio da superfície, 60 anos, voz calma e maternal. Guia o jogador. | Rádio (texto na tela + voz opcional). |
 | **Eng. Aurélio Brandão** | Engenheiro-chefe. Sabia do risco e mandou continuar. | Fichas e gravações espalhadas. |
-| **Os Pendurados** | Silhuetas magras e escuras grudadas nas paredes, olhos claros. Eram operários. | A partir dos Alojamentos. |
+| **Os Pendurados** | Silhuetas magras e escuras grudadas nas paredes, olhos claros. Eram operários. Só se mexem quando ninguém olha. | Primeira aparição na Usina; dominam os Alojamentos. |
+| **Os Rastejantes** | Coisas de quatro patas, cegas, que correm pelas paredes atrás de barulho. Ninguém sabe o que eram. | A partir das Galerias. |
 | **O Breu** | Massa escura que sobe pelo poço, com brilho vermelho na superfície. Não tem forma, só fome. | Sempre abaixo de você. |
 
 ---
@@ -61,6 +62,7 @@ Alturas aproximadas (1 stud ≈ 0,28 m). Os dados de cada zona ficam em `src/sha
 2. A primeira agarra que quebra está na rota obrigatória, logo depois do patamar, para ensinar no susto e sem matar.
 3. Rádio: *"Os andaimes eram para durar três meses. Faz dois anos. Testa antes de pôr o peso."*
 4. Um carrinho de mina despenca do alto e passa raspando (evento de som e partícula).
+5. **Primeiro Rastejante.** Um guincho vem de cima depois que uma agarra quebra. Rádio: *"Fica quieto. Eles não enxergam... eles escutam."* Os patamares iluminados são o único lugar onde eles não chegam.
 
 **Ficha 2, "Diário de turno, J. Paiva":** *"Hoje o Tião disse que ouviu alguém chamar o nome dele lá de baixo. Lá de baixo não tem ninguém."*
 
@@ -78,10 +80,11 @@ Alturas aproximadas (1 stud ≈ 0,28 m). Os dados de cada zona ficam em `src/sha
 
 ### Zona 4: Os Alojamentos (238–336 m)
 **O clímax de terror.** **Visual:** concreto nu, beliches presos às paredes, roupas penduradas, quase nenhuma luz. Neblina fechada (visibilidade baixa).
-**Novidade: os Pendurados.** Silhuetas grudadas nas paredes que **viram o corpo para acompanhar você**.
-- **Encarar um por muito tempo** (~2,5 s) faz ele "gritar" e sumir: flash vermelho e você perde fôlego.
-- **Chegar perto demais** tem o mesmo efeito.
-- A regra é aprendida jogando e dita pela Celina: *"Não olha pra eles. Eles gostam quando a gente olha."*
+**Novidade: os Pendurados de verdade.** Silhuetas grudadas nas paredes que **só se mexem quando ninguém está olhando**.
+- Olhou: eles congelam. Desviou o olhar: eles rastejam na sua direção e, ao voltar a olhar, já estão te encarando.
+- **Encarar um por muito tempo** (~2,5 s) faz ele **gritar** (todo mundo perto perde fôlego) e reaparecer mais acima, no seu caminho.
+- Se chegar perto sem ser visto, **agarra**: você solta uma mão.
+- A regra, dita pela Celina: *"Olha pra eles, mas não encara. Eles gostam quando a gente encara."* Em co-op, um vigia enquanto o outro sobe.
 
 **Batidas:**
 1. Patamar com placa "ALOJAMENTOS – 2º TURNO". A lâmpada do patamar falha.
@@ -154,7 +157,10 @@ Gatilhos por altura/evento. Texto curto, no máximo 2 linhas na tela.
 | Entrada Usina | "A usina nunca foi desligada. O Brandão não deixou." |
 | Blackout | "...a luz... aguenta firme..." |
 | Entrada Alojamentos | "Eles eram o turno da noite. O seu turno. Sobe sem olhar." |
-| Susto de Pendurado (1ª vez) | "Não olha pra eles. Eles gostam quando a gente olha." |
+| Primeiro Pendurado se mexendo | "Eles só andam quando ninguém olha. Olha de relance." |
+| Grito de Pendurado (1ª vez) | "Não encara! Eles gostam quando a gente encara." |
+| Primeiro Rastejante caçando | "Fica quieto. Eles não enxergam... eles escutam." |
+| Maré do Breu (1ª vez) | "Segura firme! Ele está subindo mais rápido!" |
 | Entrada Duto | "Estou vendo sua lanterna daqui! Falta pouco!" |
 | Breu a menos de 8 m | "Mais rápido! Ele está logo abaixo de você!" |
 | Morte (com vidas) | "Eu te vi cair... tenta de novo do patamar." |
@@ -182,7 +188,10 @@ Gatilhos por altura/evento. Texto curto, no máximo 2 linhas na tela.
 | Vigas de descanso | ✅ feito |
 | Agarras que quebram / deslizam, canos quentes | ✅ feito (`Hazards.luau`) |
 | O Breu, rodadas, vidas, espectador | ✅ feito (`Threat.luau`, `Main.server.luau`, `HUD.client.luau`) |
-| Pendurados (virar, encarar, sumir com susto) | ✅ feito (`Effects.client.luau`) |
+| Pendurados com IA (andam quando ninguém olha, grito, agarrão) | ✅ feito (`server/AI/Pendurado.luau`) |
+| Rastejantes com IA (caçam pelo som, evitam luz, mordida) | ✅ feito (`server/AI/Rastejante.luau`) |
+| Diretor de ritmo + Maré do Breu | ✅ feito (`server/AI/Director.luau`) |
+| Eco, Capataz, Gavinhas, Enxame | ⏳ planejados em `IA_INIMIGOS.md` |
 | Títulos de zona, altímetro, alerta do Breu | ✅ feito |
 | Recorde no DataStore + leaderstats | ✅ feito (`Progress.luau`) |
 | Superfície com torre de rádio | ✅ feito (geometria básica) |

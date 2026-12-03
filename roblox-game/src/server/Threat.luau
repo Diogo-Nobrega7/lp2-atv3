@@ -18,6 +18,8 @@ local surface: Part
 local y = cfg.StartY
 local speed = cfg.BaseSpeed
 local active = false
+local surgeUntil = 0
+local surgeMultiplier = 1
 
 local function build()
 	local W = GameConfig.ShaftWidth + 8
@@ -84,6 +86,8 @@ function Threat.reset()
 	y = cfg.StartY
 	speed = cfg.BaseSpeed
 	active = false
+	surgeUntil = 0
+	workspace:SetAttribute("ThreatSurging", false)
 	place()
 end
 
@@ -99,6 +103,18 @@ function Threat.getY(): number
 	return y
 end
 
+-- Maré: arrancada temporária (disparada pelo Diretor, sempre com aviso antes)
+function Threat.surge(duration: number, multiplier: number)
+	surgeUntil = os.clock() + duration
+	surgeMultiplier = multiplier
+	workspace:SetAttribute("ThreatSurging", true)
+	task.delay(duration, function()
+		if os.clock() >= surgeUntil - 0.05 then
+			workspace:SetAttribute("ThreatSurging", false)
+		end
+	end)
+end
+
 -- lowestAliveY: altura do jogador vivo mais baixo (nil se ninguém)
 function Threat.step(dt: number, lowestAliveY: number?, maxY: number)
 	if not active then
@@ -108,6 +124,9 @@ function Threat.step(dt: number, lowestAliveY: number?, maxY: number)
 	local current = speed
 	if lowestAliveY and lowestAliveY - y > cfg.CatchUpDistance then
 		current *= cfg.CatchUpMultiplier
+	end
+	if os.clock() < surgeUntil then
+		current *= surgeMultiplier
 	end
 	y = math.min(y + current * dt, maxY)
 	place()

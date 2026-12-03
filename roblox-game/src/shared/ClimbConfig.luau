@@ -19,8 +19,6 @@ local ClimbConfig = {
 	LaunchCooldown = 0.35,
 	LaunchStaminaCost = 12,
 
-	ScareStaminaHit = 25, -- fôlego perdido no susto de um Pendurado
-
 	HandLerpSpeed = 22, -- suavização das mãos na tela (maior = mais rápido)
 
 	-- Partes com esta tag NÃO podem ser agarradas (ex.: superfícies escorregadias)

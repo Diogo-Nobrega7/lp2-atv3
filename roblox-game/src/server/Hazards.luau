@@ -9,7 +9,10 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClimbConfig = require(Shared:WaitForChild("ClimbConfig"))
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
+local AIConfig = require(Shared:WaitForChild("AIConfig"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+
+local Senses = require(script.Parent:WaitForChild("AI"):WaitForChild("Senses"))
 
 local Hazards = {}
 
@@ -21,6 +24,8 @@ local function crumble(hold: BasePart)
 		return
 	end
 	hold:SetAttribute("Crumbling", true)
+	-- madeira rachando é o barulho mais alto do poço: chama os Rastejantes
+	Senses.emitNoise(hold.Position, AIConfig.Senses.NoiseRadius.Crumble, nil)
 	local home = hold:GetAttribute("HomeCFrame") :: CFrame?
 	local color = hold.Color
 

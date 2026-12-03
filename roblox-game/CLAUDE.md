@@ -2,6 +2,7 @@
 
 - `ROTEIRO.md`: história, zonas, falas, colecionáveis, finais. É a referência de conteúdo.
 - `PLANO.md`: setup, arquitetura, fases e próximos passos.
+- `IA_INIMIGOS.md`: design das IAs (Diretor, Pendurado, Rastejante, Breu) e dos inimigos planejados.
 - Convenções e fluxo de teste: skill `roblox-dev` (`.claude/skills/roblox-dev/SKILL.md`).
 
 Comandos (rodar dentro de `roblox-game/`):
@@ -10,11 +11,12 @@ Comandos (rodar dentro de `roblox-game/`):
 - `stylua src` / `selene src`: formatação e lint
 
 Mapa dos sistemas:
-- `src/shared/`: `ClimbConfig` (feel da escalada), `GameConfig` (rodada/Breu), `Zones` (dados das 5 zonas), `Remotes`
-- `src/server/`: `Main.server` (loop de rodadas, morte, checkpoints), `LevelGenerator` (poço por seed), `Threat` (o Breu), `Hazards` (agarras que quebram, canos), `Progress` (leaderstats + DataStore)
-- `src/client/`: `ClimbController` (mãos), `HUD` (UI + espectador), `Effects` (clima, pós-processamento, Pendurados)
+- `src/shared/`: `ClimbConfig` (feel da escalada), `GameConfig` (rodada/Breu), `AIConfig` (inimigos/Diretor), `Zones` (dados das 5 zonas), `WallSpace` (coordenadas (u, y) nas paredes), `Remotes`
+- `src/server/`: `Main.server` (loop de rodadas, morte, checkpoints), `LevelGenerator` (poço por seed), `Threat` (o Breu), `Hazards` (agarras que quebram, canos), `Progress` (leaderstats + DataStore), `AI/` (`AIManager`, `Senses`, `Director`, `Pendurado`, `Rastejante`, `AIUtil`)
+- `src/client/`: `ClimbController` (mãos), `HUD` (UI + espectador), `Effects` (clima, pós-processamento, reação a inimigos e à Maré)
 
-Comunicação entre scripts do cliente: atributos locais no `LocalPlayer` (`Stamina`, `HandsHeld`, `LaunchedAt`, `GripTarget`, `ScareAt`).
-Estado global: atributos no `workspace` (`RoundState`, `ThreatY`, `ThreatActive`, `TopY`) e no `Player` (`Alive`, `Lives`, `Finished`, `Checkpoint`).
+Comunicação entre scripts do cliente: atributos locais no `LocalPlayer` (`Stamina`, `HandsHeld`, `LaunchedAt`, `GripTarget`).
+Inimigos publicam `State` (e `Stare` no Pendurado) como atributos do próprio modelo.
+Estado global: atributos no `workspace` (`RoundState`, `ThreatY`, `ThreatActive`, `ThreatSurging`, `TopY`, `DirectorPhase`, `DebugAI`) e no `Player` (`Alive`, `Lives`, `Finished`, `Checkpoint`).
 
 Identidade: o jogo é ORIGINAL. Inspiramo-nos no gênero (escalada com mãos independentes + terror vertical), mas não usamos nome, personagens, arte, sons, mapas ou visual de nenhum jogo existente.

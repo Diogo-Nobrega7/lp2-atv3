@@ -10,10 +10,21 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClimbConfig = require(Shared:WaitForChild("ClimbConfig"))
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
+local WallSpace = require(Shared:WaitForChild("WallSpace"))
 local Zones = require(Shared:WaitForChild("Zones"))
+
+export type EnemySpawn = {
+	kind: string, -- "Pendurado" | "Rastejante"
+	u: number,
+	y: number,
+	zoneIndex: number,
+}
 
 export type Level = {
 	folder: Folder,
+	enemyFolder: Folder,
+	enemySpawns: { EnemySpawn },
+	lights: { Vector3 }, -- patamares iluminados (o Rastejante evita)
 	checkpoints: { Vector3 }, -- posição de renascimento por zona (índice = zona)
 	topY: number,
 	spawnPosition: Vector3,
@@ -24,9 +35,7 @@ local LevelGenerator = {}
 local W = GameConfig.ShaftWidth
 local HALF = W / 2
 local WALL_THICKNESS = 2
-local INNER = HALF -- face interna da parede
-local SIDE = W -- comprimento de um lado no perímetro
-local PERIMETER = SIDE * 4
+local PERIMETER = WallSpace.PERIMETER
 
 local function newPart(parent: Instance, name: string, size: Vector3, cf: CFrame): Part
 	local p = Instance.new("Part")
@@ -40,23 +49,7 @@ local function newPart(parent: Instance, name: string, size: Vector3, cf: CFrame
 	return p
 end
 
--- u = posição ao longo do perímetro interno (0..PERIMETER). Retorna ponto na parede e direção para dentro.
-local function perimeterPoint(u: number, y: number, inset: number): (Vector3, Vector3)
-	u = u % PERIMETER
-	local side = math.floor(u / SIDE)
-	-- mantém longe das quinas exatas para a agarra não entrar na parede vizinha
-	local t = math.clamp((u % SIDE) - SIDE / 2, -SIDE / 2 + 1.5, SIDE / 2 - 1.5)
-	local d = INNER - inset
-	if side == 0 then
-		return Vector3.new(d, y, t), Vector3.new(-1, 0, 0)
-	elseif side == 1 then
-		return Vector3.new(-t, y, d), Vector3.new(0, 0, -1)
-	elseif side == 2 then
-		return Vector3.new(-d, y, -t), Vector3.new(1, 0, 0)
-	else
-		return Vector3.new(t, y, -d), Vector3.new(0, 0, 1)
-	end
-end
+local perimeterPoint = WallSpace.point
 
 local function holdCFrame(pos: Vector3, inward: Vector3): CFrame
 	return CFrame.lookAt(pos, pos + inward)
@@ -187,39 +180,6 @@ local function makePipe(parent: Instance, zone: Zones.Zone, rng: Random)
 	glow.Parent = pipe
 end
 
--- Silhueta humana magra presa à parede. Puramente visual; o cliente cuida do susto.
-local function makeWatcher(parent: Instance, zone: Zones.Zone, rng: Random)
-	local y = rng:NextNumber(zone.startY + 15, zone.endY - 10)
-	local pos, inward = perimeterPoint(rng:NextNumber(0, PERIMETER), y, 0.6)
-	local model = Instance.new("Model")
-	model.Name = "Pendurado"
-	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic -- chega inteiro no cliente (StreamingEnabled)
-	local base = CFrame.lookAt(pos, pos + inward)
-	local function piece(name: string, size: Vector3, offset: CFrame, shape: Enum.PartType?)
-		local p = newPart(model, name, size, base * offset)
-		p.Color = Color3.fromRGB(8, 8, 10)
-		p.Material = Enum.Material.SmoothPlastic
-		p.CanCollide = false
-		p.CanQuery = false
-		p.CanTouch = false
-		if shape then
-			p.Shape = shape
-		end
-		return p
-	end
-	local torso = piece("Torso", Vector3.new(1.3, 3.2, 0.5), CFrame.new(0, 0, 0))
-	piece("Head", Vector3.new(1.1, 1.1, 1.1), CFrame.new(0, 2.3, 0.1), Enum.PartType.Ball)
-	piece("ArmL", Vector3.new(0.35, 4, 0.35), CFrame.new(-1, 2.2, 0) * CFrame.Angles(0, 0, math.rad(-12)))
-	piece("ArmR", Vector3.new(0.35, 4, 0.35), CFrame.new(1, 2.2, 0) * CFrame.Angles(0, 0, math.rad(12)))
-	piece("Legs", Vector3.new(1, 3, 0.4), CFrame.new(0, -3, 0))
-	local eyes = piece("Eyes", Vector3.new(0.6, 0.12, 0.05), CFrame.new(0, 2.4, -0.56))
-	eyes.Material = Enum.Material.Neon
-	eyes.Color = Color3.fromRGB(230, 230, 210)
-	model.PrimaryPart = torso
-	model.Parent = parent
-	CollectionService:AddTag(model, "Pendurado")
-end
-
 local function makeFloorAndTop(parent: Instance, topY: number): Vector3
 	local floor = newPart(parent, "Floor", Vector3.new(W, 2, W), CFrame.new(0, -1, 0))
 	floor.Material = Enum.Material.Mud
@@ -288,6 +248,8 @@ function LevelGenerator.build(seed: number): Level
 	local zones = Zones.list()
 	local topY = Zones.topY()
 	local checkpoints: { Vector3 } = {}
+	local enemySpawns: { EnemySpawn } = {}
+	local lights: { Vector3 } = {}
 	local spawnPosition = makeFloorAndTop(folder, topY)
 
 	local u = rng:NextNumber(0, PERIMETER)
@@ -302,6 +264,7 @@ function LevelGenerator.build(seed: number): Level
 		else
 			-- o patamar fica ao lado da rota, nunca em cima dela
 			checkpoints[index] = makeLedge(zoneFolder, zone, u + 10, zone.startY)
+			table.insert(lights, checkpoints[index])
 		end
 
 		-- Rota garantida
@@ -332,14 +295,32 @@ function LevelGenerator.build(seed: number): Level
 		for _ = 1, zone.pipes or 0 do
 			makePipe(zoneFolder, zone, rng)
 		end
-		for _ = 1, zone.watchers or 0 do
-			makeWatcher(zoneFolder, zone, rng)
+		-- inimigos: só os pontos de nascimento; a IA (server/AI) cria e controla os modelos
+		-- (lista em ordem fixa: a mesma seed sempre gera o mesmo poço)
+		for _, entry in { { "Pendurado", zone.pendurados or 0 }, { "Rastejante", zone.rastejantes or 0 } } do
+			local kind, count = entry[1] :: string, entry[2] :: number
+			for _ = 1, count do
+				table.insert(enemySpawns, {
+					kind = kind,
+					u = rng:NextNumber(0, PERIMETER),
+					-- longe do começo da zona para não atacar quem acabou de chegar ao patamar
+					y = rng:NextNumber(zone.startY + 25, zone.endY - 10),
+					zoneIndex = index,
+				})
+			end
 		end
 	end
+
+	local enemyFolder = Instance.new("Folder")
+	enemyFolder.Name = "Inimigos"
+	enemyFolder.Parent = folder
 
 	folder.Parent = workspace
 	return {
 		folder = folder,
+		enemyFolder = enemyFolder,
+		enemySpawns = enemySpawns,
+		lights = lights,
 		checkpoints = checkpoints,
 		topY = topY,
 		spawnPosition = spawnPosition,

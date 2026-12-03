@@ -17,9 +17,12 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("ClimbConfig"))
+local AIConfig = require(Shared:WaitForChild("AIConfig"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local gripRemote = Remotes.get(Remotes.Names.GripPart)
+local aiReport = Remotes.getUnreliable(Remotes.Names.AIReport)
+local enemyHit = Remotes.get(Remotes.Names.EnemyHit)
 
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
@@ -122,6 +125,19 @@ local groundedTime = 0
 local lastLaunch = 0
 local idleTime = 0
 
+-- Ruído (para os Rastejantes): guarda o maior ruído desde o último relatório, 0..1 do raio máximo
+local NOISE = AIConfig.Senses.NoiseRadius
+local RUSH_WINDOW = 0.6 -- agarrar menos que isto depois da outra mão = pressa (barulho)
+local pendingNoise = 0
+local lastGrabAt = 0
+local reportTimer = 0
+local wasAirborne = false
+local fallSpeed = 0
+
+local function makeNoise(radius: number)
+	pendingNoise = math.max(pendingNoise, math.clamp(radius / NOISE.Launch, 0, 1))
+end
+
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
 rayParams.FilterDescendantsInstances = { camera }
@@ -199,6 +215,9 @@ local function tryGrab(hand: Hand)
 	hand.distance = math.max((result.Position - origin).Magnitude, Config.MinGripDistance)
 	setClimbing(true)
 	play(sounds.grab)
+	local now = os.clock()
+	makeNoise(if now - lastGrabAt < RUSH_WINDOW then NOISE.GrabRushed else NOISE.GrabCalm)
+	lastGrabAt = now
 	if part:GetAttribute("Crumble") then
 		gripRemote:FireServer(part)
 		play(sounds.crumble)
@@ -220,6 +239,7 @@ local function launch()
 	root.AssemblyLinearVelocity = (dir + Vector3.new(0, Config.LaunchUpBias, 0)).Unit * Config.LaunchSpeed
 	player:SetAttribute("LaunchedAt", now)
 	play(sounds.launch)
+	makeNoise(NOISE.Launch)
 end
 
 local function onCharacter(char: Model)
@@ -259,9 +279,27 @@ local function onCharacter(char: Model)
 	end)
 end
 
--- Susto dos Pendurados (Effects.client) custa fôlego
-player:GetAttributeChangedSignal("ScareAt"):Connect(function()
-	stamina = math.max(0, stamina - Config.ScareStaminaHit)
+-- Ataque de inimigo (decidido pelo servidor; aplicado aqui porque o cliente controla o próprio corpo)
+enemyHit.OnClientEvent:Connect(function(_kind: string, staminaLoss: number, releaseHands: number, from: Vector3, push: number)
+	stamina = math.max(0, stamina - staminaLoss)
+	-- solta mãos aleatórias entre as que estão presas
+	local held = {}
+	for _, h in hands do
+		if h.held then
+			table.insert(held, h)
+		end
+	end
+	for _ = 1, math.min(releaseHands, #held) do
+		local h = table.remove(held, math.random(1, #held)) :: Hand
+		release(h, true)
+	end
+	if push > 0 and root then
+		local away = root.Position - from
+		away = Vector3.new(away.X, 0, away.Z)
+		if away.Magnitude > 0.01 then
+			root.AssemblyLinearVelocity += away.Unit * push + Vector3.new(0, push * 0.2, 0)
+		end
+	end
 end)
 
 player.CharacterAdded:Connect(onCharacter)
@@ -392,4 +430,28 @@ RunService.RenderStepped:Connect(function(dt)
 	player:SetAttribute("Stamina", staminaFrac)
 	player:SetAttribute("HandsHeld", count)
 	player:SetAttribute("GripTarget", gripTarget)
+
+	-- queda forte num apoio faz barulho
+	if root and humanoid then
+		local airborne = humanoid.FloorMaterial == Enum.Material.Air
+		if airborne then
+			fallSpeed = math.min(fallSpeed, root.AssemblyLinearVelocity.Y)
+		elseif wasAirborne and fallSpeed < -35 then
+			makeNoise(NOISE.Land)
+		end
+		if not airborne then
+			fallSpeed = 0
+		end
+		wasAirborne = airborne
+	end
+
+	-- relatório para a IA: para onde olho (Pendurados) e quanto barulho fiz (Rastejantes)
+	reportTimer -= dt
+	if reportTimer <= 0 then
+		reportTimer = 1 / AIConfig.Senses.ReportRate
+		if alive then
+			aiReport:FireServer(camCF.LookVector, pendingNoise)
+		end
+		pendingNoise = 0
+	end
 end)
