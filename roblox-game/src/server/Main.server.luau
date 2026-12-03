@@ -15,6 +15,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Zones = require(Shared:WaitForChild("Zones"))
 
 local AIManager = require(script.Parent:WaitForChild("AI"):WaitForChild("AIManager"))
+local Ending = require(script.Parent:WaitForChild("Ending"))
 local Events = require(script.Parent:WaitForChild("Events"))
 local Fichas = require(script.Parent:WaitForChild("Fichas"))
 local Hazards = require(script.Parent:WaitForChild("Hazards"))
@@ -29,6 +30,7 @@ Progress.init()
 Hazards.init()
 Fichas.init()
 Events.init()
+Ending.init()
 AIManager.init()
 Threat.reset()
 
@@ -66,6 +68,10 @@ end
 
 local function onDied(player: Player)
 	local myRound = roundId
+	if workspace:GetAttribute("LidClosed") then
+		player:SetAttribute("Alive", false)
+		return
+	end
 	local state = workspace:GetAttribute("RoundState")
 	if state ~= "Climbing" then
 		task.delay(GameConfig.RespawnDelay, function()
@@ -171,6 +177,7 @@ RunService.Heartbeat:Connect(function(dt)
 		elseif y > level.topY + 1.5 then
 			player:SetAttribute("Finished", true)
 			announce:FireAllClients(player.DisplayName .. " chegou à superfície!", 4, "win")
+			Ending.onFinished(player)
 		else
 			lowest = if lowest then math.min(lowest, y) else y
 			heights[player] = y
@@ -224,6 +231,7 @@ local function runRound()
 	workspace:SetAttribute("TopY", (level :: LevelGenerator.Level).topY)
 	Fichas.spawn((level :: LevelGenerator.Level).folder, (level :: LevelGenerator.Level).fichaSpots)
 	Events.reset((level :: LevelGenerator.Level).folder)
+	Ending.reset((level :: LevelGenerator.Level).folder, (level :: LevelGenerator.Level).topY)
 	Threat.reset()
 	AIManager.reset(level)
 
@@ -263,6 +271,11 @@ local function runRound()
 	end
 	Progress.saveAll()
 	task.wait(GameConfig.RoundEndDelay)
+	-- cena do final escolhido na superfície (se alguém escolheu)
+	local endingTime = Ending.play()
+	if endingTime > 0 then
+		task.wait(endingTime)
+	end
 
 	for t = GameConfig.IntermissionTime, 1, -1 do
 		announce:FireAllClients(string.format("Próxima descida em %d", t), 1.1, "info")
