@@ -171,6 +171,24 @@ end)
 
 -- Maré do Breu --------------------------------------------------------------------------------------
 local surgePhase = "end"
+-- Eventos de roteiro: tranco de câmera (carrinho, cabine, hélice) e as três batidas
+Remotes.get(Remotes.Names.StoryEvent).OnClientEvent:Connect(function(name: string)
+	if name == "carrinho" or name == "cabine_cai" then
+		task.delay(0.9, function()
+			flash = math.max(flash, 0.5)
+		end)
+	elseif name == "helice" then
+		quake = math.max(quake, 0.6)
+	elseif name == "batidas" then
+		task.spawn(function()
+			for _ = 1, 3 do
+				flash = math.max(flash, 0.35)
+				task.wait(0.55)
+			end
+		end)
+	end
+end)
+
 Remotes.get(Remotes.Names.Surge).OnClientEvent:Connect(function(phase: string)
 	surgePhase = phase
 	if phase == "warn" then

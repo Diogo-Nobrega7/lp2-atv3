@@ -223,6 +223,62 @@ for i = 1, 14 do
 	}
 end
 
+-- Blackout (evento da Usina): apaga todas as luzes da pasta da zona por alguns segundos, com estalos
+local blackoutLights: { [Light]: boolean } = {}
+
+local function zoneFolder(id: string): Instance?
+	local poco = workspace:FindFirstChild("Poco")
+	if not poco then
+		return nil
+	end
+	for _, child in poco:GetChildren() do
+		if string.match(child.Name, "^%d+_(.+)$") == id then
+			return child
+		end
+	end
+	return nil
+end
+
+workspace:GetAttributeChangedSignal("Blackout"):Connect(function()
+	local id = workspace:GetAttribute("Blackout") :: string?
+	if id then
+		local f = zoneFolder(id)
+		if not f then
+			return
+		end
+		for _, d in f:GetDescendants() do
+			if d:IsA("Light") and d.Enabled then
+				blackoutLights[d] = true
+			end
+		end
+		-- estalos antes de apagar
+		task.spawn(function()
+			for k = 1, 4 do
+				for light in blackoutLights do
+					light.Enabled = k % 2 == 0
+				end
+				task.wait(0.07 + math.random() * 0.08)
+			end
+			for light in blackoutLights do
+				light.Enabled = false
+			end
+		end)
+	else
+		task.spawn(function()
+			for k = 1, 3 do
+				for light in blackoutLights do
+					light.Enabled = k % 2 == 1
+				end
+				task.wait(0.1)
+			end
+			for light in blackoutLights do
+				light.Enabled = true
+			end
+			table.clear(blackoutLights)
+		end)
+	end
+end)
+
 -- Loop --------------------------------------------------------------------------------------------
 local scan = 0
 local breuY = (workspace:GetAttribute("ThreatY") :: number?) or -15
@@ -269,7 +325,12 @@ RunService.RenderStepped:Connect(function(dt)
 		f.part.Color = f.baseColor:Lerp(Color3.new(0.05, 0.05, 0.05), math.clamp(1 - k, 0, 0.95))
 	end
 
+	-- hélice que volta a girar sozinha (evento do Duto): acelera e desacelera devagar
+	local boost = (workspace:GetAttribute("FanBoost") :: number?) or 1
 	for _, sp in nearSpinners do
+		local target = ((sp.model:GetAttribute("SpinSpeed") :: number?) or 0.5)
+			* (if sp.model.Name == "Fan" then boost else 1)
+		sp.speed += (target - sp.speed) * math.min(1, dt * 0.8)
 		sp.angle = (sp.angle + sp.speed * dt) % (math.pi * 2)
 		sp.model:PivotTo(sp.home * CFrame.Angles(sp.angle, 0, 0))
 	end

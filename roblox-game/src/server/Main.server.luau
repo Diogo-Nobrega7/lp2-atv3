@@ -15,6 +15,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Zones = require(Shared:WaitForChild("Zones"))
 
 local AIManager = require(script.Parent:WaitForChild("AI"):WaitForChild("AIManager"))
+local Events = require(script.Parent:WaitForChild("Events"))
 local Fichas = require(script.Parent:WaitForChild("Fichas"))
 local Hazards = require(script.Parent:WaitForChild("Hazards"))
 local LevelGenerator = require(script.Parent:WaitForChild("LevelGenerator"))
@@ -27,6 +28,7 @@ Players.CharacterAutoLoads = false
 Progress.init()
 Hazards.init()
 Fichas.init()
+Events.init()
 AIManager.init()
 Threat.reset()
 
@@ -176,6 +178,12 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 	Threat.step(dt, lowest, level.topY + 4)
 
+	-- eventos de roteiro (protegidos como a IA)
+	local okEvents, errEvents = pcall(Events.step, heights)
+	if not okEvents then
+		warn("[Events] erro:", errEvents)
+	end
+
 	-- IA por último e protegida: um erro num inimigo não pode travar o Breu nem as checagens acima
 	local ok, err = pcall(AIManager.step, dt, lowest, heights)
 	if not ok then
@@ -215,6 +223,7 @@ local function runRound()
 	level = LevelGenerator.build(math.random(1, 2 ^ 30))
 	workspace:SetAttribute("TopY", (level :: LevelGenerator.Level).topY)
 	Fichas.spawn((level :: LevelGenerator.Level).folder, (level :: LevelGenerator.Level).fichaSpots)
+	Events.reset((level :: LevelGenerator.Level).folder)
 	Threat.reset()
 	AIManager.reset(level)
 

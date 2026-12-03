@@ -106,6 +106,9 @@ local function buildModel(parent: Instance): Model
 	return model
 end
 
+-- Usado também pelos eventos de roteiro (a "aparição" no blackout da Usina)
+Pendurado.buildModel = buildModel
+
 function Pendurado.new(parent: Instance, u: number, y: number, zoneIndex: number)
 	local zone = Zones.list()[zoneIndex]
 	local self = setmetatable({

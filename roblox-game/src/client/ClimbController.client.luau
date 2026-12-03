@@ -653,6 +653,9 @@ RunService.RenderStepped:Connect(function(dt)
 			mult *= Config.RestDrainMultiplier
 			resting = true
 		end
+		if workspace:GetAttribute("FanBoost") then
+			mult *= Config.GustDrainMultiplier
+		end
 		stamina -= Config.StaminaDrainPerHand * math.max(drainHands, count) * mult * dt
 		groundedTime = 0
 		if stamina <= 0 then

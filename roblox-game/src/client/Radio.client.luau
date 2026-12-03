@@ -254,6 +254,14 @@ Remotes.get(Remotes.Names.Announce).OnClientEvent:Connect(function(_text: string
 	end
 end)
 
+Remotes.get(Remotes.Names.FichaRead).OnClientEvent:Connect(function(id: number)
+	if id == 13 then
+		task.delay(4, function()
+			say("cracha", 3)
+		end)
+	end
+end)
+
 Remotes.get(Remotes.Names.Surge).OnClientEvent:Connect(function(phase: string)
 	if phase == "warn" then
 		say("mare", 3)
