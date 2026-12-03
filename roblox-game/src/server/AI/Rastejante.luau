@@ -32,45 +32,77 @@ Rastejante.__index = Rastejante
 
 local rng = Random.new()
 
-local function buildModel(parent: Instance): Model
+-- Pernas: raiz no corpo, ângulo de abertura (yaw) e fase do passo (diagonais juntas, como um inseto)
+local LEGS = {
+	{ root = Vector3.new(-0.45, 0.4, -0.7), yaw = math.rad(55), phase = 0 },
+	{ root = Vector3.new(0.45, 0.4, -0.7), yaw = math.rad(-55), phase = math.pi },
+	{ root = Vector3.new(-0.45, 0.4, 0.6), yaw = math.rad(125), phase = math.pi },
+	{ root = Vector3.new(0.45, 0.4, 0.6), yaw = math.rad(-125), phase = 0 },
+}
+local UPPER_LEN, LOWER_LEN = 1.3, 1.55
+local STRIDE_SPEED = 14
+
+type Leg = { upper: Part, lower: Part, root: Vector3, yaw: number, phase: number }
+type BodyPiece = { part: Part, offset: CFrame }
+
+-- Espaço do modelo: -Z = para onde anda, +Y = para fora da parede (barriga na parede).
+local function buildModel(parent: Instance): (Model, { BodyPiece }, { Leg })
 	local model = Instance.new("Model")
 	model.Name = "Rastejante"
-	-- base: -Z = para onde anda, +Y = para fora da parede (barriga na parede)
-	local legs = {}
-	for i, spec in { { -1, -0.7, 35 }, { 1, -0.7, -35 }, { -1, 0.8, 145 }, { 1, 0.8, -145 } } do
-		local sx, sz, yaw = spec[1], spec[2], spec[3]
-		legs[i] = {
-			"Leg" .. i,
-			Vector3.new(0.22, 0.22, 1.7),
-			CFrame.new(sx * 0.85, 0.15, sz) * CFrame.Angles(0, math.rad(yaw), 0) * CFrame.new(0, 0, -0.7),
-			SKIN,
-		}
-	end
-	local pieces = {
-		{ "Body", Vector3.new(1.1, 0.5, 2.4), CFrame.new(0, 0.35, 0), SKIN },
-		{ "Head", Vector3.new(0.9, 0.9, 0.9), CFrame.new(0, 0.45, -1.5), SKIN, Enum.PartType.Ball },
+	local bone = Color3.fromRGB(70, 62, 55)
+	local pieces: { { any } } = {
+		{ "Thorax", Vector3.new(1.0, 0.55, 1.3), CFrame.new(0, 0.45, -0.45), SKIN, nil, nil, Vector3.one },
+		{ "Abdomen", Vector3.new(1.15, 0.6, 1.9), CFrame.new(0, 0.42, 0.95), SKIN, nil, nil, Vector3.one },
+		{ "Neck", Vector3.new(0.35, 0.35, 0.7), CFrame.new(0, 0.5, -1.35) * CFrame.Angles(0.15, 0, 0), SKIN },
+		{ "Head", Vector3.new(0.7, 0.5, 1.15), CFrame.new(0, 0.5, -1.95), SKIN, nil, nil, Vector3.one },
 		{
 			"Mouth",
-			Vector3.new(0.55, 0.08, 0.05),
-			CFrame.new(0, 0.35, -1.95),
+			Vector3.new(0.5, 0.07, 0.06),
+			CFrame.new(0, 0.38, -2.5),
 			Color3.fromRGB(150, 20, 25),
 			nil,
 			Enum.Material.Neon,
 		},
 	}
-	for _, leg in legs do
-		table.insert(pieces, leg)
+	-- vértebras à mostra nas costas
+	for k = 0, 5 do
+		table.insert(pieces, {
+			"Spine",
+			Vector3.new(0.18, 0.22, 0.28),
+			CFrame.new(0, 0.82 - math.abs(k - 2) * 0.03, -0.9 + k * 0.42) * CFrame.Angles(0.3, 0, 0),
+			bone,
+		})
 	end
 	AIUtil.assemble(model, CFrame.identity, pieces)
+	local body: { BodyPiece } = {}
+	for _, p in model:GetChildren() do
+		if p:IsA("Part") then
+			table.insert(body, { part = p, offset = p.CFrame }) -- montado em CFrame.identity: CFrame = offset
+		end
+	end
+	local legs: { Leg } = {}
+	for i, spec in LEGS do
+		legs[i] = {
+			upper = AIUtil.part(model, "LegUpper", Vector3.new(0.2, 0.2, UPPER_LEN), SKIN),
+			lower = AIUtil.part(model, "LegLower", Vector3.new(0.14, 0.14, LOWER_LEN), SKIN),
+			root = spec.root,
+			yaw = spec.yaw,
+			phase = spec.phase,
+		}
+	end
 	model:AddTag("Rastejante")
 	model.Parent = parent
-	return model
+	return model, body, legs
 end
 
 function Rastejante.new(parent: Instance, u: number, y: number, zoneIndex: number, lights: { Vector3 })
 	local zone = Zones.list()[zoneIndex]
+	local model, body, legs = buildModel(parent)
 	local self = setmetatable({
-		model = buildModel(parent),
+		model = model,
+		body = body,
+		legs = legs,
+		stride = 0,
 		u = u,
 		y = y,
 		minY = zone.startY + 5,
@@ -98,8 +130,21 @@ end
 
 function Rastejante:place()
 	local pos, inward = WallSpace.point(self.u, self.y, INSET)
-	local bob = if self.moving then math.sin(os.clock() * 22) * 0.06 else 0
-	self.model:PivotTo(CFrame.lookAt(pos, pos + self.moveDir, inward) * CFrame.new(0, bob, 0))
+	local bob = if self.moving then math.sin(self.stride * 2) * 0.06 else 0
+	local base = CFrame.lookAt(pos, pos + self.moveDir, inward) * CFrame.new(0, bob, 0)
+	for _, piece in self.body do
+		piece.part.CFrame = base * piece.offset
+	end
+	-- passo: a perna balança para frente/trás e levanta quando vai para frente
+	for _, leg in self.legs do
+		local cycle = self.stride + leg.phase
+		local swing = if self.moving then math.sin(cycle) * 0.45 else 0
+		local lift = if self.moving then math.max(0, math.cos(cycle)) * 0.35 else 0
+		local hip = base * CFrame.new(leg.root) * CFrame.Angles(0, leg.yaw + swing, 0) * CFrame.Angles(0.5 + lift, 0, 0)
+		leg.upper.CFrame = hip * CFrame.new(0, 0, -UPPER_LEN / 2)
+		local knee = hip * CFrame.new(0, 0, -UPPER_LEN) * CFrame.Angles(-1.5, 0, 0)
+		leg.lower.CFrame = knee * CFrame.new(0, 0, -LOWER_LEN / 2)
+	end
 end
 
 function Rastejante:setState(state: string)
@@ -248,6 +293,8 @@ function Rastejante:update(dt: number)
 	if self.moving then
 		self.u, self.y = nu, ny
 		self.moveDir = dir
+		-- cadência do passo acompanha a velocidade
+		self.stride = (self.stride + dt * STRIDE_SPEED * math.clamp(speed / cfg.HuntSpeed, 0.35, 1.3)) % (math.pi * 2)
 	end
 	self:place()
 

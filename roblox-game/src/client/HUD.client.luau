@@ -160,7 +160,125 @@ local announceLabel = label({
 	Text = "",
 })
 local announceToken = 0
+-- Vinheta ------------------------------------------------------------------------------------------
+-- 4 faixas com degradê (sem imagens): escurecem as bordas; fecham com cansaço e com o Breu perto.
+local vignette = Instance.new("Frame")
+vignette.Name = "Vignette"
+vignette.Size = UDim2.fromScale(1, 1)
+vignette.BackgroundTransparency = 1
+vignette.ZIndex = 0
+vignette.Parent = gui
+local vignetteEdges: { Frame } = {}
+for _, spec in
+	{
+		{ UDim2.fromScale(1, 0.35), UDim2.fromScale(0, 0), 90 }, -- topo (escuro em cima)
+		{ UDim2.fromScale(1, 0.35), UDim2.fromScale(0, 0.65), -90 }, -- base
+		{ UDim2.fromScale(0.3, 1), UDim2.fromScale(0, 0), 0 }, -- esquerda
+		{ UDim2.fromScale(0.3, 1), UDim2.fromScale(0.7, 0), 180 }, -- direita
+	}
+do
+	local edge = Instance.new("Frame")
+	edge.Size = spec[1]
+	edge.Position = spec[2]
+	edge.BackgroundColor3 = Color3.new(0, 0, 0)
+	edge.BorderSizePixel = 0
+	edge.ZIndex = 0
+	local gradient = Instance.new("UIGradient")
+	gradient.Rotation = spec[3]
+	gradient.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) })
+	gradient.Parent = edge
+	edge.Parent = vignette
+	table.insert(vignetteEdges, edge)
+end
+local vignetteStrength = 0.35
+
+-- Abertura -----------------------------------------------------------------------------------------
+-- Tela preta, linhas datilografadas, título, e o mundo aparece. Tocada quando o servidor manda "intro".
+local intro = Instance.new("Frame")
+intro.Name = "Intro"
+intro.Size = UDim2.fromScale(1, 1)
+intro.BackgroundColor3 = Color3.new(0, 0, 0)
+intro.BackgroundTransparency = 1
+intro.BorderSizePixel = 0
+intro.ZIndex = 20
+intro.Parent = gui
+local introLines: { TextLabel } = {}
+for i = 1, 3 do
+	local l = Instance.new("TextLabel")
+	l.AnchorPoint = Vector2.new(0.5, 0.5)
+	l.Position = UDim2.new(0.5, 0, 0.42, (i - 1) * 34)
+	l.Size = UDim2.fromOffset(900, 30)
+	l.BackgroundTransparency = 1
+	l.Font = FONT
+	l.TextSize = 24
+	l.TextColor3 = PALE
+	l.Text = ""
+	l.ZIndex = 21
+	l.Parent = intro
+	introLines[i] = l
+end
+local introTitle = Instance.new("TextLabel")
+introTitle.AnchorPoint = Vector2.new(0.5, 0.5)
+introTitle.Position = UDim2.fromScale(0.5, 0.42)
+introTitle.Size = UDim2.fromOffset(900, 90)
+introTitle.BackgroundTransparency = 1
+introTitle.Font = FONT
+introTitle.TextSize = 88
+introTitle.TextColor3 = Color3.fromRGB(200, 40, 35)
+introTitle.TextTransparency = 1
+introTitle.Text = "POÇO-7"
+introTitle.ZIndex = 21
+introTitle.Parent = intro
+
+local INTRO_TEXT = {
+	"14 DE AGOSTO DE 1986 · 03:12",
+	"ESTAÇÃO DE PERFURAÇÃO POÇO-7",
+	"448 METROS ABAIXO DA SUPERFÍCIE",
+}
+local introToken = 0
+
+local function playIntro()
+	introToken += 1
+	local my = introToken
+	intro.BackgroundTransparency = 0
+	introTitle.TextTransparency = 1
+	for _, l in introLines do
+		l.Text = ""
+		l.TextTransparency = 0
+	end
+	task.spawn(function()
+		-- máquina de escrever
+		for i, line in INTRO_TEXT do
+			for c = 1, utf8.len(line) or #line do
+				if introToken ~= my then
+					return
+				end
+				introLines[i].Text = string.sub(line, 1, (utf8.offset(line, c + 1) or (#line + 1)) - 1)
+				task.wait(0.035)
+			end
+			task.wait(0.35)
+		end
+		task.wait(0.6)
+		for _, l in introLines do
+			TweenService:Create(l, TweenInfo.new(0.6), { TextTransparency = 1 }):Play()
+		end
+		TweenService:Create(introTitle, TweenInfo.new(0.8), { TextTransparency = 0 }):Play()
+		task.wait(1.6)
+		if introToken ~= my then
+			return
+		end
+		TweenService:Create(introTitle, TweenInfo.new(1.2), { TextTransparency = 1 }):Play()
+		TweenService:Create(intro, TweenInfo.new(2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+			BackgroundTransparency = 1,
+		}):Play()
+	end)
+end
+
 local function showAnnounce(text: string, duration: number, style: string)
+	if style == "intro" then
+		playIntro()
+		return
+	end
 	announceToken += 1
 	local my = announceToken
 	announceLabel.Text = text
@@ -229,6 +347,18 @@ RunService.RenderStepped:Connect(function(dt)
 	barFill.Size = UDim2.fromScale(stamina, 1)
 	barFill.BackgroundColor3 = if stamina < 0.3 then DANGER else PALE
 	barBack.BackgroundTransparency = if stamina >= 1 then 0.8 else 0.3
+
+	-- vinheta: base + cansaço + Breu perto
+	local threatYv = workspace:GetAttribute("ThreatY") :: number?
+	local dangerV = 0
+	if playing and root and threatYv and workspace:GetAttribute("ThreatActive") then
+		dangerV = math.clamp(1 - ((root :: BasePart).Position.Y - threatYv) / GameConfig.Threat.DangerDistance, 0, 1)
+	end
+	local targetV = 0.35 + math.clamp(1 - stamina / 0.35, 0, 1) * 0.35 + dangerV * 0.3
+	vignetteStrength += (targetV - vignetteStrength) * math.min(1, dt * 4)
+	for _, edge in vignetteEdges do
+		edge.BackgroundTransparency = 1 - vignetteStrength
+	end
 
 	-- altura e zona
 	local y = if root then root.Position.Y else camera.CFrame.Position.Y

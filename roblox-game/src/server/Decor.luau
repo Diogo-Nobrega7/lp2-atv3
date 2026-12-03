@@ -561,7 +561,7 @@ local function fan(ctx: Ctx, y: number)
 end
 
 local function dressVentilacao(ctx: Ctx)
-	local zone, rng = ctx.zone, ctx.rng
+	local zone = ctx.zone
 	-- anéis estruturais do duto
 	local y = zone.startY + 6
 	while y < zone.endY do

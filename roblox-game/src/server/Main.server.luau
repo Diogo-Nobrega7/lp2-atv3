@@ -220,7 +220,7 @@ local function runRound()
 		task.spawn(spawnAt, player, (level :: LevelGenerator.Level).spawnPosition)
 	end
 	setState("Climbing")
-	announce:FireAllClients("POÇO-7", 4, "title")
+	announce:FireAllClients("POÇO-7", 7, "intro") -- o HUD toca a abertura
 
 	task.delay(GameConfig.GracePeriod, function()
 		if roundId == myRound and workspace:GetAttribute("RoundState") == "Climbing" then

@@ -1,0 +1,61 @@
+# POÇO-7: bíblia visual
+
+Estilo: realismo sujo de 1986, peças simples (blocos, cilindros, elipsoides), poucas cores fortes e luz como protagonista.
+Tudo é procedural (`src/server/Decor.luau`, `LevelGenerator`), sem assets externos. Pode ser trocado por modelos feitos à mão (ver "Props substituíveis").
+
+## Luz e pós-processamento
+- `Lighting.Technology = Future`, sombras ligadas, `ClockTime 0`, ambiente quase zero: **só se vê o que alguma luz toca**.
+- Câmera: ColorCorrection (tom da zona), Bloom leve, DepthOfField (fundo do poço desfocado), Blur em sustos.
+- Atmosphere só perto da superfície; embaixo, a escuridão é feita pela falta de luz, não por névoa.
+- Lanterna de capacete: SpotLight local que segue a câmera e falha perto do perigo (só o próprio jogador vê).
+
+## Paleta por zona
+| Zona | Altura | Tom geral | Luz | Destaque |
+|---|---|---|---|---|
+| Câmara de perfuração | 0–200 | cinza frio, rocha úmida | lâmpadas de emergência vermelhas | broca, poças |
+| Galerias | 200–500 | marrom de madeira | lampiões âmbar (vela) | trilhos, andaimes |
+| Usina | 500–850 | aço e ferrugem | sódio laranja zumbindo | faixas de perigo, engrenagens, vapor |
+| Alojamentos | 850–1200 | bege encardido | fluorescente esverdeada piscando | beliches, roupas no varal, papéis |
+| Ventilação | 1200–1600 | aço azulado | luz fria branca | hélices, grades, facho do topo |
+| Superfície | topo | noite azul, estrelas | holofote da torre | cerca, barracos, árvores mortas |
+
+Os valores ficam em `src/shared/Zones.luau` (`tint`, `lightColor`, `accent`, `holdStyle`).
+
+## Linguagem visual (o jogador deve aprender sem tutorial)
+- **Agarra quente/clara** = segura. Forma depende da zona (pedra, tábua, chapa, concreto, degrau).
+- **Madeira podre escura** = quebra depois de um tempo.
+- **Metal amarelo** = se move.
+- **Neon laranja** = cano quente, não agarre.
+- **Faixa amarela + lâmpada de gaiola** = patamar seguro (checkpoint).
+- **Silhueta escura com olhos claros** = inimigo. Nada do cenário usa olhos claros.
+- Props decorativos não são agarráveis (`CanQuery = false`). Props sólidos têm a tag `NoGrip`.
+
+## Orçamento
+- Por zona: algumas centenas de peças de decoração, poucas dezenas de luzes, e só algumas com sombra.
+- Modelos de decoração e inimigos usam streaming `Atomic`.
+- Animações de cliente (`Ambience`) só rodam a até ~130 studs da câmera.
+- **Ainda não medido no Studio**: se o FPS cair, reduza primeiro as luzes com sombra, depois a densidade de props em `Decor`.
+
+## Animação no cliente (tags)
+- `Flicker` + atributo `FlickerStyle`: `candle`, `pulse`, `broken`, `buzz`, `beacon`.
+- `Spin` + atributo `SpinSpeed`: gira em torno do eixo X do pivô (`WorldPivot`).
+
+## Props substituíveis
+Coloque um Model em `ServerStorage/Props/<nome>` e o gerador o usa no lugar do procedural (pivô = ponto de apoio; frente = -Z).
+Nomes: `Drill`, `EmergencyLamp`, `Scaffold`, `Lantern`, `Gear`, `SodiumLamp`, `Bunk`, `Fan`, `Shack`.
+`Gear` e `Fan` recebem a tag `Spin`: modele-os girando no eixo X do pivô.
+
+## Mãos (`src/client/HandRig.luau`)
+Manga laranja com faixa refletiva, luva sem dedos, polegar e 4 dedos com 2 segmentos. `curl` 0 = aberta, 1 = fechada.
+O controle de escalada usa 0.85 segurando, 0.05 mirando numa agarra e 0.4 relaxada.
+
+## Inimigos
+- **Pendurado**: corpo magro preto, camisa rasgada, braços erguidos cravados na parede, cabeça torta e alongada, boca escura, olhos neon pálidos.
+- **Rastejante**: tórax e abdome elipsoides, espinha aparente, 6 pernas de 2 segmentos com passada animada.
+
+## Sons pendentes
+IDs vazios em `ClimbConfig.Sounds` e em `SOUND_IDS` no `Effects.client`. Use áudio próprio ou da biblioteca do Roblox com licença livre.
+Faltam: agarrar/soltar, impacto, respiração (normal e cansada), madeira estalando, vapor, zumbido de lâmpada, rádio da Celina, ronco do Breu, grito do Pendurado, estalos do Rastejante, ambiente de cada zona.
+
+## Para modelar à mão depois
+Broca, andaime, beliche, hélice, barraco, mãos (malha com rig) e os dois inimigos (malha + animação de verdade).

@@ -102,10 +102,16 @@ roblox-game/
 - [ ] Eventos roteirizados: carrinho caindo, blackout da usina, hélice
 - [ ] Cena da torre de rádio + escolha da tampa (2 finais + final verdadeiro)
 
-**Fase 3: arte**
-- [ ] Módulos de cenário feitos à mão no Studio (beliches, máquinas, andaimes) inseridos pelo gerador
-- [ ] Mãos com modelo/animação de verdade (hoje são blocos)
-- [ ] Iluminação e partículas por zona
+**Fase 3: arte** (bíblia visual em `ARTE.md`)
+- [x] Cenário procedural por zona (`Decor`): rocha, madeira de mina, usina, alojamentos, dutos; superfície com cerca, barracos e torre de luz
+- [x] Agarras com forma e material por zona + linguagem visual (podre = quebra, amarelo = mexe)
+- [x] Mãos articuladas com luva e manga (`HandRig`), dedos fecham ao agarrar
+- [x] Iluminação Future, gradação de cor por zona, bloom, profundidade, lanterna de capacete, poeira, névoa do Breu (`Ambience`)
+- [x] Pendurado e Rastejante redesenhados (Rastejante com pernas animadas)
+- [x] Abertura com data/local e vinheta dinâmica na HUD
+- [ ] Testar custo no Studio (partes, luzes, sombras) e ajustar
+- [ ] Sons (IDs vazios em `ClimbConfig.Sounds` e `SOUND_IDS` do `Effects`)
+- [ ] Trocar props procedurais por modelos feitos à mão (`ServerStorage/Props/<nome>`)
 
 **Fase 4: polimento e publicação**
 - [ ] Agarras móveis animadas no cliente (hoje o servidor move e pode tremer com lag)
