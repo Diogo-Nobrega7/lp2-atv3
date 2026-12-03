@@ -98,7 +98,11 @@ function AIUtil.part(parent: Instance, name: string, size: Vector3, color: Color
 end
 
 -- Monta um modelo a partir de peças posicionadas relativas a um CFrame base; o PrimaryPart é o primeiro.
-function AIUtil.assemble(model: Model, base: CFrame, pieces: { { any } })
+-- spec = { nome, tamanho, offset, cor, forma?, material?, escalaDeMalha? }
+-- escalaDeMalha (Vector3) troca a peça por uma esfera esticada (SpecialMesh, sem asset externo).
+-- Retorna as peças por nome (a última com cada nome).
+function AIUtil.assemble(model: Model, base: CFrame, pieces: { { any } }): { [string]: Part }
+	local byName: { [string]: Part } = {}
 	for i, spec in pieces do
 		local name, size, offset, color, shape = spec[1], spec[2], spec[3], spec[4], spec[5]
 		local p = AIUtil.part(model, name, size, color, shape)
@@ -106,11 +110,19 @@ function AIUtil.assemble(model: Model, base: CFrame, pieces: { { any } })
 		if spec[6] then
 			p.Material = spec[6]
 		end
+		if spec[7] then
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshType = Enum.MeshType.Sphere
+			mesh.Scale = spec[7]
+			mesh.Parent = p
+		end
 		if i == 1 then
 			model.PrimaryPart = p
 		end
+		byName[name] = p
 	end
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	return byName
 end
 
 function AIUtil.init()

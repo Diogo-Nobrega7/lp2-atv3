@@ -31,24 +31,76 @@ Pendurado.__index = Pendurado
 
 local rng = Random.new()
 
+-- Segmento entre dois pontos (membros): CFrame no meio, comprimento ao longo de -Z
+local function seg(a: Vector3, b: Vector3, thickness: number): (Vector3, CFrame)
+	return Vector3.new(thickness, thickness, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b)
+end
+
+-- Espaço do modelo: -Z = rosto (para o poço), +Z = costas na parede, +Y = para cima.
 local function buildModel(parent: Instance): Model
 	local model = Instance.new("Model")
 	model.Name = "Pendurado"
-	AIUtil.assemble(model, CFrame.identity, {
-		{ "Torso", Vector3.new(1.3, 3.2, 0.5), CFrame.new(0, 0, 0), BODY_COLOR },
-		{ "Head", Vector3.new(1.1, 1.1, 1.1), CFrame.new(0, 2.3, 0.1), BODY_COLOR, Enum.PartType.Ball },
-		{ "ArmL", Vector3.new(0.35, 4, 0.35), CFrame.new(-1, 2.2, 0) * CFrame.Angles(0, 0, math.rad(-12)), BODY_COLOR },
-		{ "ArmR", Vector3.new(0.35, 4, 0.35), CFrame.new(1, 2.2, 0) * CFrame.Angles(0, 0, math.rad(12)), BODY_COLOR },
-		{ "Legs", Vector3.new(1, 3, 0.4), CFrame.new(0, -3, 0), BODY_COLOR },
+	local skin = BODY_COLOR
+	local cloth = Color3.fromRGB(38, 30, 24)
+	local tilt = rng:NextNumber(-0.35, 0.35) -- cabeça torta, diferente em cada um
+	local pieces: { { any } } = {
+		{ "Torso", Vector3.new(1.05, 2.6, 0.45), CFrame.new(0, 0, 0), skin },
+		{ "Shirt", Vector3.new(1.2, 1.9, 0.5), CFrame.new(0, 0.3, -0.02) * CFrame.Angles(0, 0, 0.04), cloth, nil, Enum.Material.Fabric },
+		{ "ShirtTatter", Vector3.new(0.5, 0.8, 0.05), CFrame.new(0.3, -0.9, -0.26) * CFrame.Angles(0, 0, 0.3), cloth, nil, Enum.Material.Fabric },
+		{ "Pelvis", Vector3.new(0.95, 0.6, 0.45), CFrame.new(0, -1.55, 0), cloth, nil, Enum.Material.Fabric },
+		{ "Neck", Vector3.new(0.28, 0.55, 0.28), CFrame.new(0, 1.5, 0) * CFrame.Angles(0, 0, tilt * 0.5), skin },
 		{
-			"Eyes",
-			Vector3.new(0.6, 0.12, 0.05),
-			CFrame.new(0, 2.4, -0.56),
+			"Head",
+			Vector3.new(0.85, 1.25, 0.9),
+			CFrame.new(tilt * 0.4, 2.3, -0.05) * CFrame.Angles(0.15, 0, tilt),
+			skin,
+			nil,
+			nil,
+			Vector3.one,
+		},
+		{
+			"Mouth",
+			Vector3.new(0.28, 0.5, 0.06),
+			CFrame.new(tilt * 0.55, 2.0, -0.45) * CFrame.Angles(0, 0, tilt),
+			Color3.fromRGB(2, 0, 0),
+			nil,
+			nil,
+			Vector3.one,
+		},
+	}
+	for _, side in { -1, 1 } do
+		-- olhos
+		table.insert(pieces, {
+			"Eye",
+			Vector3.new(0.14, 0.09, 0.05),
+			CFrame.new(tilt * 0.45 + side * 0.19, 2.42, -0.46) * CFrame.Angles(0, 0, tilt),
 			Color3.fromRGB(230, 230, 210),
 			nil,
 			Enum.Material.Neon,
-		},
-	})
+		})
+		-- braços erguidos, mãos cravadas na parede acima da cabeça
+		local shoulder = Vector3.new(side * 0.62, 1.15, 0.05)
+		local elbow = Vector3.new(side * rng:NextNumber(1.2, 1.5), rng:NextNumber(2.4, 2.9), 0.2)
+		local hand = Vector3.new(side * rng:NextNumber(0.9, 1.3), rng:NextNumber(4, 4.6), 0.25)
+		local s1, c1 = seg(shoulder, elbow, 0.3)
+		local s2, c2 = seg(elbow, hand, 0.24)
+		table.insert(pieces, { "UpperArm", s1, c1, skin })
+		table.insert(pieces, { "Forearm", s2, c2, skin })
+		for f = -1, 1 do
+			local tip = hand + Vector3.new(side * 0.12 * f, rng:NextNumber(0.55, 0.8), 0.15)
+			local sf, cf = seg(hand, tip, 0.07)
+			table.insert(pieces, { "Finger", sf, cf, skin })
+		end
+		-- pernas penduradas, uma mais dobrada que a outra
+		local hip = Vector3.new(side * 0.28, -1.8, 0)
+		local knee = Vector3.new(side * rng:NextNumber(0.35, 0.55), rng:NextNumber(-3.5, -3.1), rng:NextNumber(-0.4, 0))
+		local foot = Vector3.new(side * rng:NextNumber(0.25, 0.45), rng:NextNumber(-5.2, -4.8), rng:NextNumber(0, 0.2))
+		local s3, c3 = seg(hip, knee, 0.34)
+		local s4, c4 = seg(knee, foot, 0.26)
+		table.insert(pieces, { "Thigh", s3, c3, cloth, nil, Enum.Material.Fabric })
+		table.insert(pieces, { "Shin", s4, c4, skin })
+	end
+	AIUtil.assemble(model, CFrame.identity, pieces)
 	model:AddTag("Pendurado")
 	model.Parent = parent
 	return model

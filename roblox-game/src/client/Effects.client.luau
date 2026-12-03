@@ -37,13 +37,16 @@ local STARE_EFFECT_RANGE = 70
 local SCREECH_RANGE = 45
 
 -- Iluminação base ---------------------------------------------------------------------------------
+-- (Lighting.Technology = Future vem do default.project.json: só o Studio/Rojo consegue definir)
 Lighting.ClockTime = 0
 Lighting.Brightness = 0.4
-Lighting.EnvironmentDiffuseScale = 0.2
-Lighting.EnvironmentSpecularScale = 0.2
+Lighting.EnvironmentDiffuseScale = 0.25
+Lighting.EnvironmentSpecularScale = 0.35
 Lighting.GlobalShadows = true
+Lighting.ShadowSoftness = 0.25
 Lighting.FogStart = 8
 
+-- pós-processamento local (só este jogador vê)
 local cc = Instance.new("ColorCorrectionEffect")
 cc.Name = "ClimbCC"
 cc.Parent = camera
@@ -51,6 +54,57 @@ local blur = Instance.new("BlurEffect")
 blur.Name = "ClimbBlur"
 blur.Size = 0
 blur.Parent = camera
+local bloom = Instance.new("BloomEffect")
+bloom.Name = "ClimbBloom"
+bloom.Intensity = 0.7
+bloom.Size = 28
+bloom.Threshold = 1.2 -- só neon e luzes fortes brilham
+bloom.Parent = camera
+local dof = Instance.new("DepthOfFieldEffect")
+dof.Name = "ClimbDoF"
+dof.FarIntensity = 0.25
+dof.FocusDistance = 12
+dof.InFocusRadius = 25
+dof.NearIntensity = 0
+dof.Parent = camera
+local sunRays = Instance.new("SunRaysEffect")
+sunRays.Name = "ClimbSunRays"
+sunRays.Intensity = 0
+sunRays.Spread = 0.6
+sunRays.Parent = camera
+
+-- céu e atmosfera da superfície (Atmosphere desliga a neblina, então só existe perto do topo)
+local sky = Lighting:FindFirstChildOfClass("Sky") or Instance.new("Sky")
+sky.StarCount = 3000
+sky.CelestialBodiesShown = true
+sky.Parent = Lighting
+local atmosphere = Instance.new("Atmosphere")
+atmosphere.Density = 0.32
+atmosphere.Offset = 0.1
+atmosphere.Color = Color3.fromRGB(190, 160, 150)
+atmosphere.Decay = Color3.fromRGB(110, 90, 100)
+atmosphere.Glare = 0.4
+atmosphere.Haze = 2
+
+-- lanterna de capacete: luz quente que segue o olhar (a principal luz nos Alojamentos)
+local headlamp = Instance.new("Part")
+headlamp.Name = "Headlamp"
+headlamp.Size = Vector3.new(0.2, 0.2, 0.2)
+headlamp.Transparency = 1
+headlamp.Anchored = true
+headlamp.CanCollide = false
+headlamp.CanQuery = false
+headlamp.CanTouch = false
+headlamp.Parent = camera
+local lampLight = Instance.new("SpotLight")
+lampLight.Face = Enum.NormalId.Front
+lampLight.Angle = 55
+lampLight.Range = 28
+lampLight.Brightness = 1.1
+lampLight.Color = Color3.fromRGB(255, 225, 180)
+lampLight.Shadows = true
+lampLight.Parent = headlamp
+local lampFlicker = 1
 
 local function sound(id: string, looped: boolean): Sound?
 	if id == "" then
@@ -162,6 +216,7 @@ end
 
 -- Loop --------------------------------------------------------------------------------------------
 local lastLaunchSeen = 0
+local gradeTint = Color3.new(1, 1, 1)
 
 -- roda depois do script de câmera padrão, para o tremor não ser sobrescrito
 RunService:BindToRenderStep("ClimbEffects", Enum.RenderPriority.Camera.Value + 1, function(dt: number)
@@ -179,6 +234,9 @@ RunService:BindToRenderStep("ClimbEffects", Enum.RenderPriority.Camera.Value + 1
 		local zone = Zones.at(y)
 		targetAmbient, targetFog, targetFogEnd, targetClock = zone.ambient, zone.fogColor, zone.fogEnd, 0
 	end
+	local atSurface = y > topY - 12
+	atmosphere.Parent = if atSurface then Lighting else nil
+	sunRays.Intensity = damp(sunRays.Intensity, if atSurface then 0.08 else 0, 1, dt)
 	Lighting.Ambient = dampColor(Lighting.Ambient, targetAmbient, 1.5, dt)
 	Lighting.OutdoorAmbient = Lighting.Ambient
 	Lighting.FogColor = dampColor(Lighting.FogColor, targetFog, 1.5, dt)
@@ -212,7 +270,11 @@ RunService:BindToRenderStep("ClimbEffects", Enum.RenderPriority.Camera.Value + 1
 	cc.Saturation = damp(cc.Saturation, -0.15 - tired * 0.5 - danger * 0.3 - stare * 0.4, 6, dt)
 	cc.Contrast = damp(cc.Contrast, 0.1 + danger * 0.25 + stare * 0.3, 6, dt)
 	cc.Brightness = damp(cc.Brightness, -tired * 0.08 - stare * 0.1, 6, dt)
-	cc.TintColor = Color3.new(1, 1, 1):Lerp(Color3.fromRGB(255, 120, 120), math.max(danger * 0.6, flash))
+	-- gradação de cor da zona (ver Zones.tint), puxada para o vermelho no perigo/susto
+	local zoneTint = if y > topY + 2 then Color3.fromRGB(255, 240, 230) else Zones.at(y).tint
+	gradeTint = dampColor(gradeTint, zoneTint, 1.2, dt)
+	cc.TintColor = gradeTint:Lerp(Color3.fromRGB(255, 120, 120), math.max(danger * 0.6, flash))
+	bloom.Intensity = damp(bloom.Intensity, 0.7 + danger * 0.5 + flash, 4, dt)
 	blur.Size = damp(blur.Size, tired * 6 + flash * 10, 8, dt)
 
 	-- FOV: soco no impulso e no susto
@@ -223,6 +285,16 @@ RunService:BindToRenderStep("ClimbEffects", Enum.RenderPriority.Camera.Value + 1
 	end
 	fovKick = damp(fovKick, 0, 4, dt)
 	camera.FieldOfView = BASE_FOV + fovKick + danger * 6
+
+	-- lanterna de capacete: segue a câmera com atraso leve; falha quando o Breu está perto ou no susto
+	headlamp.CFrame = headlamp.CFrame:Lerp(camCF * CFrame.new(0, 0.3, 0), 1 - math.exp(-18 * dt))
+	if math.random() < (danger * 0.08 + flash * 0.3) then
+		lampFlicker = math.random() * 0.3
+	end
+	lampFlicker = damp(lampFlicker, 1, 6, dt)
+	local alive = player.Character ~= nil and player:GetAttribute("Alive") ~= false
+	lampLight.Enabled = alive and not atSurface
+	lampLight.Brightness = 1.1 * lampFlicker
 
 	-- tremor de câmera quando o Breu está muito perto ou no susto
 	local shake = danger * danger * 0.35 + flash * 0.6 + quake * 0.5

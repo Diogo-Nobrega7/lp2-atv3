@@ -13,6 +13,8 @@ local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local WallSpace = require(Shared:WaitForChild("WallSpace"))
 local Zones = require(Shared:WaitForChild("Zones"))
 
+local Decor = require(script.Parent:WaitForChild("Decor"))
+
 export type EnemySpawn = {
 	kind: string, -- "Pendurado" | "Rastejante"
 	u: number,
@@ -55,12 +57,41 @@ local function holdCFrame(pos: Vector3, inward: Vector3): CFrame
 	return CFrame.lookAt(pos, pos + inward)
 end
 
+-- Forma de cada estilo de agarra: tamanho e rotação ao redor do eixo da parede (ver Zones.holdStyle)
+local function holdShape(style: string, rng: Random): (Vector3, CFrame)
+	if style == "rock" then
+		return Vector3.new(rng:NextNumber(1.3, 2.3), rng:NextNumber(0.75, 1.15), 1.3),
+			CFrame.Angles(rng:NextNumber(-0.15, 0.15), 0, rng:NextNumber(-0.45, 0.45))
+	elseif style == "plank" then
+		return Vector3.new(rng:NextNumber(2, 2.8), 0.5, 1.25), CFrame.Angles(0, 0, rng:NextNumber(-0.12, 0.12))
+	elseif style == "plate" then
+		return Vector3.new(rng:NextNumber(1.6, 2.1), 0.55, 1.2), CFrame.identity
+	elseif style == "concrete" then
+		return Vector3.new(rng:NextNumber(1.4, 2.2), rng:NextNumber(0.7, 0.9), 1.3),
+			CFrame.Angles(0, 0, rng:NextNumber(-0.25, 0.25))
+	elseif style == "rung" then
+		return Vector3.new(rng:NextNumber(1.9, 2.4), 0.6, 1.1), CFrame.identity
+	end
+	return Vector3.new(rng:NextNumber(1.3, 2.1), 0.7, 1.3), CFrame.identity
+end
+
+local function shadeColor(c: Color3, rng: Random, amount: number): Color3
+	local t = rng:NextNumber(-amount, amount)
+	return if t < 0 then c:Lerp(Color3.new(0, 0, 0), -t) else c:Lerp(Color3.new(1, 1, 1), t)
+end
+
 local function makeHold(parent: Instance, zone: Zones.Zone, u: number, y: number, rng: Random, allowSpecial: boolean)
 	local pos, inward = perimeterPoint(u, y, 0.55)
-	local width = rng:NextNumber(1.3, 2.1)
-	local hold = newPart(parent, "Hold", Vector3.new(width, 0.7, 1.3), holdCFrame(pos, inward))
+	local size, twist = holdShape(zone.holdStyle, rng)
+	local hold = newPart(parent, "Hold", size, holdCFrame(pos, inward) * twist)
 	hold.Material = zone.holdMaterial
-	hold.Color = zone.holdColor
+	hold.Color = shadeColor(zone.holdColor, rng, 0.12)
+	if zone.holdStyle == "rung" then
+		-- degrau de duto: barra cilíndrica
+		hold.Shape = Enum.PartType.Cylinder
+		hold.Size = Vector3.new(size.X, 0.6, 0.6)
+		hold.CFrame = holdCFrame(pos + inward * 0.25, inward)
+	end
 
 	if not allowSpecial then
 		return hold
@@ -68,12 +99,17 @@ local function makeHold(parent: Instance, zone: Zones.Zone, u: number, y: number
 	local roll = rng:NextNumber()
 	if roll < zone.crumbleChance then
 		hold:SetAttribute("Crumble", true)
-		hold:SetAttribute("HomeCFrame", hold.CFrame)
-		hold.Color = zone.holdColor:Lerp(Color3.fromRGB(70, 50, 35), 0.55)
+		-- madeira podre: sempre a mesma "linguagem visual", em qualquer zona
+		hold.Shape = Enum.PartType.Block
+		hold.Size = Vector3.new(size.X, 0.55, 1.25)
+		hold.Color = shadeColor(Color3.fromRGB(62, 46, 32), rng, 0.1)
 		hold.Material = Enum.Material.Wood
+		hold.CFrame = holdCFrame(pos, inward) * CFrame.Angles(0, 0, rng:NextNumber(-0.1, 0.1))
+		hold:SetAttribute("HomeCFrame", hold.CFrame)
 		CollectionService:AddTag(hold, "CrumbleHold")
 	elseif roll < zone.crumbleChance + zone.movingChance then
-		hold.Color = zone.holdColor:Lerp(Color3.fromRGB(200, 170, 60), 0.5)
+		hold.Color = Color3.fromRGB(205, 170, 55) -- amarelo de máquina: "isto se mexe"
+		hold.Material = Enum.Material.Metal
 		local tangent = inward:Cross(Vector3.yAxis)
 		local travel = GameConfig.MovingHoldTravel / 2
 		hold.CFrame = holdCFrame(pos - tangent * travel, inward)
@@ -150,6 +186,7 @@ local function makeLedge(parent: Instance, zone: Zones.Zone, u: number, y: numbe
 	label.TextScaled = true
 	label.Text = zone.title
 	label.Parent = sign
+	Decor.ledge(parent, ledge, zone)
 	return center + Vector3.new(0, 3.5, 0)
 end
 
@@ -180,7 +217,7 @@ local function makePipe(parent: Instance, zone: Zones.Zone, rng: Random)
 	glow.Parent = pipe
 end
 
-local function makeFloorAndTop(parent: Instance, topY: number): Vector3
+local function makeFloorAndTop(parent: Instance, topY: number, rng: Random): Vector3
 	local floor = newPart(parent, "Floor", Vector3.new(W, 2, W), CFrame.new(0, -1, 0))
 	floor.Material = Enum.Material.Mud
 	floor.Color = Color3.fromRGB(25, 20, 18)
@@ -231,7 +268,10 @@ local function makeFloorAndTop(parent: Instance, topY: number): Vector3
 	light.Range = 40
 	light.Brightness = 3
 	light.Parent = beacon
+	beacon:SetAttribute("FlickerStyle", "beacon")
+	CollectionService:AddTag(beacon, "Flicker")
 
+	Decor.surface(parent, topY, rng)
 	return Vector3.new(0, 3, 0)
 end
 
@@ -250,7 +290,7 @@ function LevelGenerator.build(seed: number): Level
 	local checkpoints: { Vector3 } = {}
 	local enemySpawns: { EnemySpawn } = {}
 	local lights: { Vector3 } = {}
-	local spawnPosition = makeFloorAndTop(folder, topY)
+	local spawnPosition = makeFloorAndTop(folder, topY, Random.new(seed * 17 + 3))
 
 	local u = rng:NextNumber(0, PERIMETER)
 	for index, zone in zones do
@@ -267,13 +307,19 @@ function LevelGenerator.build(seed: number): Level
 			table.insert(lights, checkpoints[index])
 		end
 
+		-- posições das agarras desta zona (a decoração evita esses pontos)
+		local holdPositions: { Vector3 } = {}
+		local function hold(hu: number, hy: number, special: boolean)
+			table.insert(holdPositions, makeHold(zoneFolder, zone, hu, hy, rng, special).Position)
+		end
+
 		-- Rota garantida
 		local y = zone.startY + 3
 		while y < zone.endY do
-			makeHold(zoneFolder, zone, u, y, rng, true)
+			hold(u, y, true)
 			-- uma agarra-par ao lado da rota, nunca especial, para dar escolha às duas mãos
 			if rng:NextNumber() < 0.5 then
-				makeHold(zoneFolder, zone, u + rng:NextNumber(-2.5, 2.5), y + rng:NextNumber(0.8, 1.6), rng, false)
+				hold(u + rng:NextNumber(-2.5, 2.5), y + rng:NextNumber(0.8, 1.6), false)
 			end
 			y += rng:NextNumber(zone.stepMin, zone.stepMax)
 			u += rng:NextNumber(-zone.lateral, zone.lateral)
@@ -282,7 +328,7 @@ function LevelGenerator.build(seed: number): Level
 		-- Agarras extras (rotas alternativas e armadilhas)
 		local extras = math.floor((zone.endY - zone.startY) / 10 * zone.extraHolds)
 		for _ = 1, extras do
-			makeHold(zoneFolder, zone, rng:NextNumber(0, PERIMETER), rng:NextNumber(zone.startY + 2, zone.endY), rng, true)
+			hold(rng:NextNumber(0, PERIMETER), rng:NextNumber(zone.startY + 2, zone.endY), true)
 		end
 
 		if zone.beamEvery then
@@ -295,6 +341,17 @@ function LevelGenerator.build(seed: number): Level
 		for _ = 1, zone.pipes or 0 do
 			makePipe(zoneFolder, zone, rng)
 		end
+
+		-- cenário (usa uma seed própria: mudar a arte não muda a rota)
+		local decorFolder = Instance.new("Folder")
+		decorFolder.Name = "Decor"
+		decorFolder.Parent = zoneFolder
+		Decor.zone({
+			parent = decorFolder,
+			zone = zone,
+			rng = Random.new(seed * 31 + index),
+			holds = holdPositions,
+		})
 		-- inimigos: só os pontos de nascimento; a IA (server/AI) cria e controla os modelos
 		-- (lista em ordem fixa: a mesma seed sempre gera o mesmo poço)
 		for _, entry in { { "Pendurado", zone.pendurados or 0 }, { "Rastejante", zone.rastejantes or 0 } } do

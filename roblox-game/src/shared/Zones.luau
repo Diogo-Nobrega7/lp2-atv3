@@ -30,6 +30,12 @@ export type Zone = {
 	ambient: Color3,
 	fogColor: Color3,
 	fogEnd: number,
+
+	-- Arte (ver ARTE.md)
+	holdStyle: string, -- "rock" | "plank" | "plate" | "concrete" | "rung": forma das agarras
+	tint: Color3, -- gradação de cor da tela nesta zona
+	lightColor: Color3, -- cor das luzes de cenário
+	accent: Color3, -- cor de destaque (faixas, placas)
 }
 
 local Zones: { Zone } = {
@@ -53,6 +59,10 @@ local Zones: { Zone } = {
 		ambient = Color3.fromRGB(30, 18, 16),
 		fogColor = Color3.fromRGB(12, 6, 5),
 		fogEnd = 110,
+		holdStyle = "rock",
+		tint = Color3.fromRGB(255, 228, 220),
+		lightColor = Color3.fromRGB(255, 60, 40),
+		accent = Color3.fromRGB(150, 40, 30),
 	},
 	{
 		id = "galerias",
@@ -75,6 +85,10 @@ local Zones: { Zone } = {
 		ambient = Color3.fromRGB(26, 22, 14),
 		fogColor = Color3.fromRGB(10, 8, 5),
 		fogEnd = 95,
+		holdStyle = "plank",
+		tint = Color3.fromRGB(255, 236, 210),
+		lightColor = Color3.fromRGB(255, 170, 90),
+		accent = Color3.fromRGB(190, 150, 60),
 	},
 	{
 		id = "usina",
@@ -99,6 +113,10 @@ local Zones: { Zone } = {
 		ambient = Color3.fromRGB(30, 20, 12),
 		fogColor = Color3.fromRGB(16, 9, 4),
 		fogEnd = 85,
+		holdStyle = "plate",
+		tint = Color3.fromRGB(255, 230, 205),
+		lightColor = Color3.fromRGB(255, 150, 60),
+		accent = Color3.fromRGB(220, 180, 40),
 	},
 	{
 		id = "alojamentos",
@@ -122,6 +140,10 @@ local Zones: { Zone } = {
 		ambient = Color3.fromRGB(10, 10, 16),
 		fogColor = Color3.fromRGB(2, 2, 5),
 		fogEnd = 55,
+		holdStyle = "concrete",
+		tint = Color3.fromRGB(215, 225, 240),
+		lightColor = Color3.fromRGB(200, 225, 255),
+		accent = Color3.fromRGB(120, 130, 140),
 	},
 	{
 		id = "ventilacao",
@@ -145,6 +167,10 @@ local Zones: { Zone } = {
 		ambient = Color3.fromRGB(40, 46, 60),
 		fogColor = Color3.fromRGB(30, 36, 48),
 		fogEnd = 140,
+		holdStyle = "rung",
+		tint = Color3.fromRGB(220, 235, 255),
+		lightColor = Color3.fromRGB(160, 200, 255),
+		accent = Color3.fromRGB(90, 140, 180),
 	},
 }
 

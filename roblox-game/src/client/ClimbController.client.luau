@@ -20,6 +20,8 @@ local Config = require(Shared:WaitForChild("ClimbConfig"))
 local AIConfig = require(Shared:WaitForChild("AIConfig"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
+local HandRig = require(script.Parent:WaitForChild("HandRig"))
+
 local gripRemote = Remotes.get(Remotes.Names.GripPart)
 local aiReport = Remotes.getUnreliable(Remotes.Names.AIReport)
 local enemyHit = Remotes.get(Remotes.Names.EnemyHit)
@@ -36,9 +38,9 @@ type Hand = {
 	localPoint: Vector3, -- ponto agarrado no espaço local da peça (funciona com peças que se movem)
 	localNormal: Vector3,
 	distance: number,
-	palm: Part,
-	fingers: Part,
+	rig: HandRig.Rig,
 	visualCF: CFrame,
+	curl: number,
 }
 
 -- Sons --------------------------------------------------------------------------------------------
@@ -73,25 +75,7 @@ if sounds.breath then
 	sounds.breath:Play()
 end
 
--- Mãos visuais ------------------------------------------------------------------------------------
-local SKIN = Color3.fromRGB(214, 176, 150)
-local GLOVE = Color3.fromRGB(58, 52, 46)
-
-local function visualPart(name: string, size: Vector3, color: Color3): Part
-	local p = Instance.new("Part")
-	p.Name = name
-	p.Size = size
-	p.Color = color
-	p.Material = Enum.Material.Fabric
-	p.Anchored = true
-	p.CanCollide = false
-	p.CanQuery = false
-	p.CanTouch = false
-	p.CastShadow = false
-	p.Parent = camera
-	return p
-end
-
+-- Mãos visuais (rig em HandRig.luau) ------------------------------------------------------------
 local function makeHand(name: string, inputType: Enum.UserInputType, side: number): Hand
 	return {
 		name = name,
@@ -102,9 +86,9 @@ local function makeHand(name: string, inputType: Enum.UserInputType, side: numbe
 		localPoint = Vector3.zero,
 		localNormal = Vector3.zAxis,
 		distance = 0,
-		palm = visualPart(name .. "Palm", Vector3.new(0.42, 0.14, 0.46), GLOVE),
-		fingers = visualPart(name .. "Fingers", Vector3.new(0.4, 0.12, 0.3), SKIN),
+		rig = HandRig.new(side, camera),
 		visualCF = camera.CFrame,
+		curl = 0.4,
 	}
 end
 
@@ -334,15 +318,14 @@ UserInputService.InputEnded:Connect(function(input)
 end)
 
 -- Loop --------------------------------------------------------------------------------------------
-local function updateHandVisual(h: Hand, target: CFrame, curled: boolean, dt: number)
+local lastGripTarget = false
+
+-- curl alvo: fechada segurando, aberta quando a mira está numa agarra ("pronta"), relaxada no resto
+local function updateHandVisual(h: Hand, target: CFrame, curlTarget: number, dt: number)
 	local alpha = 1 - math.exp(-Config.HandLerpSpeed * dt)
 	h.visualCF = h.visualCF:Lerp(target, alpha)
-	h.palm.CFrame = h.visualCF
-	-- dedos dobram sobre a borda quando a mão está presa
-	local fingerOffset = if curled
-		then CFrame.new(0, -0.1, -0.26) * CFrame.Angles(math.rad(-70), 0, 0)
-		else CFrame.new(0, 0, -0.36) * CFrame.Angles(math.rad(-10), 0, 0)
-	h.fingers.CFrame = h.visualCF * fingerOffset
+	h.curl += (curlTarget - h.curl) * (1 - math.exp(-14 * dt))
+	h.rig:update(h.visualCF, h.curl)
 end
 
 RunService.RenderStepped:Connect(function(dt)
@@ -368,7 +351,7 @@ RunService.RenderStepped:Connect(function(dt)
 				-- palma encostada na superfície, dedos para "dentro" dela
 				local up = if math.abs(normal.Y) > 0.9 then look else Vector3.yAxis
 				local palmCF = CFrame.lookAt(gripWorld + normal * 0.12, gripWorld + normal * 0.12 + up, normal)
-				updateHandVisual(h, palmCF, true, dt)
+				updateHandVisual(h, palmCF, 0.85, dt)
 			end
 		end
 		if not h.held then
@@ -381,11 +364,9 @@ RunService.RenderStepped:Connect(function(dt)
 			local rest = camCF
 				* CFrame.new(h.side * 0.75, -0.75 + sway + tremor, -1.6)
 				* CFrame.Angles(math.rad(55), 0, h.side * math.rad(-15))
-			updateHandVisual(h, rest, false, dt)
+			updateHandVisual(h, rest, if lastGripTarget then 0.05 else 0.4, dt)
 		end
-		local visible = alive
-		h.palm.Transparency = if visible then 0 else 1
-		h.fingers.Transparency = if visible then 0 else 1
+		h.rig:setVisible(alive)
 	end
 
 	if count > 0 and align and orient then
@@ -430,6 +411,7 @@ RunService.RenderStepped:Connect(function(dt)
 	player:SetAttribute("Stamina", staminaFrac)
 	player:SetAttribute("HandsHeld", count)
 	player:SetAttribute("GripTarget", gripTarget)
+	lastGripTarget = gripTarget
 
 	-- queda forte num apoio faz barulho
 	if root and humanoid then
