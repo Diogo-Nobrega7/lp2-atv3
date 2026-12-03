@@ -91,7 +91,7 @@ roblox-game/
 
 **Fase 1: núcleo jogável** ✅ (código pronto, falta testar no Studio)
 - [x] Mãos com visual, agarrar/soltar, puxar olhando, stamina, impulso
-- [x] 5 zonas geradas por seed, patamares, vigas, agarras que quebram/deslizam, canos quentes
+- [x] 7 zonas geradas por seed (616 m), patamares, vigas, agarras que quebram/deslizam, canos quentes
 - [x] O Breu, rodadas, vidas, espectador, leaderstats + recorde salvo
 - [x] HUD (mira, stamina, altímetro, títulos de zona, alerta do Breu) e efeitos (clima por zona, tremor, sustos)
 - [ ] **Testar no Studio e ajustar os números** (`ClimbConfig`, `GameConfig`, `Zones`)
@@ -102,13 +102,16 @@ roblox-game/
 - [x] Pendurado (anda quando ninguém olha) e Rastejante (cego, caça pelo som)
 - [x] Debug visual (`workspace:SetAttribute("DebugAI", true)`)
 - [ ] Testar com o roteiro de teste da seção 8 do `IA_INIMIGOS.md` e ajustar `AIConfig`
-- [ ] Próximos: Eco, Gavinhas do Breu, Capataz, Enxame
+- [x] Eco (rádio falso), Gavinhas do Breu, Capataz (holofote), Enxame (lanterna)
+- [x] Animações dos inimigos no cliente (`EnemyAnimator`)
 
 **Fase 2: história** (ver `ROTEIRO.md`)
-- [ ] Sistema de rádio da Celina (falas por gatilho de altura/evento)
-- [ ] Fichas de turno colecionáveis + tela de leitura
-- [ ] Eventos roteirizados: carrinho caindo, blackout da usina, hélice
-- [ ] Cena da torre de rádio + escolha da tampa (2 finais + final verdadeiro)
+- [x] Sistema de rádio da Celina (falas por gatilho) + regra do "câmbio" contra o Eco
+- [x] 21 fichas de turno colecionáveis + tela de leitura + DataStore
+- [x] Duas zonas novas: Cisterna (água, correntes) e Poço do Elevador (cabos, cabine)
+- [x] Eventos roteirizados: carrinho, blackout com aparição, batidas, silêncio, cabine caindo, hélice
+- [x] Cena da torre de rádio + escolha da tampa (2 finais + final verdadeiro)
+- [ ] Testar a rodada inteira no Studio (duração total, dificuldade das zonas novas)
 
 **Fase 3: arte** (bíblia visual em `ARTE.md`)
 - [x] Cenário procedural por zona (`Decor`): rocha, madeira de mina, usina, alojamentos, dutos; superfície com cerca, barracos e torre de luz
@@ -122,7 +125,8 @@ roblox-game/
 - [ ] Trocar props procedurais por modelos feitos à mão (`ServerStorage/Props/<nome>`)
 
 **Fase 4: polimento e publicação**
-- [ ] Agarras móveis animadas no cliente (hoje o servidor move e pode tremer com lag)
+- [x] Correntes e cabine animadas no cliente (movimento determinístico pelo relógio do servidor, `Motion.luau`)
+- [ ] Agarras móveis da Usina no mesmo esquema
 - [ ] Suporte a celular/controle (decidir o esquema de input)
 - [ ] Anti-exploit básico (altura/velocidade impossíveis)
 - [ ] Ícone, thumbnails, descrição, questionário de maturidade (terror → provavelmente 13+)
@@ -134,4 +138,4 @@ roblox-game/
 - O projeto hoje está numa subpasta do repositório `lp2-atv3` (que é um trabalho de Java). Recomendo mover para um **repositório próprio** quando quiser.
 
 ## 6. Próximo passo imediato
-Fazer a Fase 0 no PC e jogar uma rodada inteira. Anote: a escalada está lenta, pesada, escorregadia? O Breu está rápido demais? Alguma zona ficou impossível? Com isso ajustamos os números e partimos para o rádio da Celina.
+Fazer a Fase 0 no PC e jogar uma rodada inteira. Anote: a escalada está lenta, pesada, escorregadia? O Breu está rápido demais? Alguma zona ficou impossível? Com isso ajustamos os números. O conteúdo (7 zonas, 6 inimigos, história completa com 3 finais) já está todo em código; o que falta é testar, pôr sons e trocar a arte procedural.

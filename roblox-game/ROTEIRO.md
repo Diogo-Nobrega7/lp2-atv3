@@ -1,17 +1,17 @@
 # POÇO-7: Roteiro
 
-> Terror vertical em primeira pessoa. Você acorda no fundo de um poço de perfuração de 450 metros.
+> Terror vertical em primeira pessoa. Você acorda no fundo de um poço de perfuração de 616 metros.
 > Algo escuro está subindo. Suas mãos são tudo o que você tem.
 
 ---
 
 ## 1. Premissa
 
-**Serra Funda (fictícia), interior de Minas Gerais, 1986.** A estatal Companhia Mineradora Serra Funda perfura o **Poço-7**, o buraco mais fundo já feito no país, atrás de um veio de minério "impossível". Para sustentar a obra, construíram dentro do próprio poço uma cidade vertical: galerias, uma usina, alojamentos e um duto de ventilação que vai até a superfície.
+**Serra Funda (fictícia), interior de Minas Gerais, 1986.** A estatal Companhia Mineradora Serra Funda perfura o **Poço-7**, o buraco mais fundo já feito no país, atrás de um veio de minério "impossível". Para sustentar a obra, construíram dentro do próprio poço uma cidade vertical: galerias, uma usina, uma cisterna, alojamentos, um poço de elevador e um duto de ventilação que vai até a superfície.
 
 Na madrugada de 14 de agosto, a broca furou algo que **não era rocha**. Uma massa escura e viva começou a subir: os operários a chamaram de **o Breu**. O poço foi lacrado por cima. Ninguém voltou.
 
-Você é **o(a) técnico(a) de manutenção do turno da noite**. Estava na Câmara de Perfuração quando tudo aconteceu e acorda horas depois, no escuro, com o rádio chiando. Os elevadores estão mortos. O único caminho é **escalar**.
+Você é **o(a) técnico(a) de manutenção do turno da noite**. Estava na Câmara de Perfuração quando tudo aconteceu e acorda horas depois, no escuro, com o rádio chiando. O elevador sobe e desce sozinho, vazio. O único caminho é **escalar**.
 
 ### Tom
 - Terror de atmosfera: escuro, som, escala, cansaço. **Sem sangue, sem gore** (público 13+).
@@ -30,18 +30,20 @@ Você é **o(a) técnico(a) de manutenção do turno da noite**. Estava na Câma
 
 | Personagem | Quem é | Como aparece |
 |---|---|---|
-| **Você** | Técnico(a) de manutenção, sem nome, sem rosto. Só as mãos (luvas gastas). | Primeira pessoa. |
-| **Dona Celina** | Operadora de rádio da superfície, 60 anos, voz calma e maternal. Guia o jogador. | Rádio (texto na tela + voz opcional). |
-| **Eng. Aurélio Brandão** | Engenheiro-chefe. Sabia do risco e mandou continuar. | Fichas e gravações espalhadas. |
-| **Os Pendurados** | Silhuetas magras e escuras grudadas nas paredes, olhos claros. Eram operários. Só se mexem quando ninguém olha. | Primeira aparição na Usina; dominam os Alojamentos. |
-| **Os Rastejantes** | Coisas de quatro patas, cegas, que correm pelas paredes atrás de barulho. Ninguém sabe o que eram. | A partir das Galerias. |
-| **O Breu** | Massa escura que sobe pelo poço, com brilho vermelho na superfície. Não tem forma, só fome. | Sempre abaixo de você. |
+| **Você** | Técnico(a) de manutenção do turno da noite, sem nome, sem rosto. Só as mãos (luvas gastas). | Primeira pessoa. |
+| **Dona Celina (C. Duarte)** | Operadora de rádio da superfície, voz calma e maternal. Toda fala dela termina com **"Câmbio."** | Caixa de rádio na tela. No fim, descobre-se que é uma fita de 1986 em loop. |
+| **Eng. Aurélio Brandão** | Engenheiro-chefe. Sabia do risco, mandou continuar, cortou o cabo do segundo elevador e fugiu com as amostras. | Fichas, fita do lado B, diário do elevador. |
+| **Os Pendurados** | Silhuetas magras grudadas nas paredes, olhos claros. Eram operários. Só se mexem quando ninguém olha. | Aparição na Usina; dominam os Alojamentos. |
+| **Os Rastejantes** | Coisas de quatro patas, cegas, que correm pelas paredes atrás de barulho. | A partir das Galerias. |
+| **O Capataz** | Figura enorme num trilho da Usina, com um holofote no lugar do peito. Era o encarregado do turno. | Usina. |
+| **O Eco** | Algo que aprendeu a imitar a voz do rádio. Dá conselhos errados. **Nunca diz "câmbio".** | Rádio, da Usina em diante. |
+| **O Breu** | Massa escura que sobe pelo poço, com brilho vermelho na superfície. Na Maré, solta **gavinhas** pretas que sujam as agarras. | Sempre abaixo de você. |
 
 ---
 
-## 3. Estrutura: 5 zonas + epílogo
+## 3. Estrutura: 7 zonas + epílogo (616 m)
 
-Alturas aproximadas (1 stud ≈ 0,28 m). Os dados de cada zona ficam em `src/shared/Zones.luau`.
+Alturas aproximadas (1 stud ≈ 0,28 m; 2200 studs no total). Os dados de cada zona ficam em `src/shared/Zones.luau`; o texto, em `src/shared/Story.luau`. Cada zona tem 3 fichas fora da rota e um evento roteirizado (`src/server/Events.luau`).
 
 ### Zona 1: A Câmara de Perfuração (0–56 m)
 **Visual:** basalto preto e úmido, vergalhões enferrujados saindo da rocha, a broca gigante parada no chão de lama. Luz vermelha fraca vindo de baixo.
@@ -52,7 +54,7 @@ Alturas aproximadas (1 stud ≈ 0,28 m). Os dados de cada zona ficam em `src/sha
 3. Primeira viga (~20 m): *"Isso. Descansa os braços quando der. Lá em cima não tem muita chance de descansar."*
 4. **O Breu desperta** (fim do período de graça): o chão começa a borbulhar, a luz vermelha sobe. *"Ah, meu Deus. Ele está acordando de novo. Sobe. Sobe agora."*
 
-**Ficha 1, "Ordem de serviço 7-114":** *"Prosseguir perfuração além da cota 2.100 conforme determinação da chefia. Ruídos na rocha são normais. — A. Brandão"*
+**Fichas:** 1 Ordem de serviço 7-114 · 2 Escala do turno da noite · 3 Leitura do sismógrafo, 13/08
 
 ### Zona 2: As Galerias (56–140 m)
 **Visual:** andaimes de madeira, lampiões apagados, trilhos de carrinho de mina pendurados no vazio, faixas amarelas.
@@ -64,7 +66,7 @@ Alturas aproximadas (1 stud ≈ 0,28 m). Os dados de cada zona ficam em `src/sha
 4. Um carrinho de mina despenca do alto e passa raspando (evento de som e partícula).
 5. **Primeiro Rastejante.** Um guincho vem de cima depois que uma agarra quebra. Rádio: *"Fica quieto. Eles não enxergam... eles escutam."* Os patamares iluminados são o único lugar onde eles não chegam.
 
-**Ficha 2, "Diário de turno, J. Paiva":** *"Hoje o Tião disse que ouviu alguém chamar o nome dele lá de baixo. Lá de baixo não tem ninguém."*
+**Fichas:** 4 Diário de turno, J. Paiva · 5 Inventário dos andaimes · 6 Protocolo de rádio da superfície (ensina a regra do "câmbio")
 
 ### Zona 3: A Usina (140–238 m)
 **Visual:** chapas de metal, canos de vapor, engrenagens enormes girando, luz alaranjada.
@@ -74,11 +76,28 @@ Alturas aproximadas (1 stud ≈ 0,28 m). Os dados de cada zona ficam em `src/sha
 **Batidas:**
 1. O ruído das máquinas abafa tudo. O jogador não consegue ouvir o Breu: só vê pelo alerta na tela.
 2. Rádio: *"A usina nunca foi desligada. O Brandão não deixou. Disse que o poço precisava de energia... pra quê?"*
-3. Meio da zona: as luzes piscam e apagam por 3 segundos (blackout). Quando voltam, uma silhueta está numa parede distante: **primeira aparição de um Pendurado**, que some antes que dê para chegar perto. Prenuncia a zona seguinte.
+3. **O Capataz**: uma figura enorme presa a um trilho na parede varre o poço com um holofote. Ficar ~1 s no feixe dispara a sirene: o Breu dá um surto e você perde fôlego. O feixe avermelha antes de disparar. Rádio: *"Aquela luz lá em cima... não deixa ela te achar. Espera passar."*
+4. Meio da zona: as luzes piscam e apagam (blackout). Quando voltam, uma silhueta está numa parede distante: **primeira aparição de um Pendurado**, que some antes que dê para chegar perto. Prenuncia os Alojamentos.
+5. A partir daqui o **Eco** pode falar no rádio (ver seção 5).
 
-**Ficha 3, "Relatório técnico RT-31":** *"A substância responde a calor e a luz. Recua diante de ambos. Recomenda-se manter a usina ativa indefinidamente."*
+**Fichas:** 7 Relatório técnico RT-31 · 8 Escala de manutenção da usina · 9 Recibo: 400 lâmpadas extras
 
-### Zona 4: Os Alojamentos (238–336 m)
+### Zona 4: A Cisterna (238–322 m)
+**Visual:** concreto encharcado, canos jorrando, água escorrendo por toda parede, correntes enormes penduradas no vazio, luz verde-azulada.
+**Novidades:**
+- **Agarras molhadas** (brilhantes, pingando): cansam a mão 70% mais rápido.
+- **Cachoeiras**: ficar embaixo da água drena o fôlego e empurra para baixo. A tela fica azulada e borrada.
+- **Correntes pendulares**: agarras que balançam. Soltar no alto do balanço com impulso lança longe.
+- Agarras em forma de **volante de válvula**.
+
+**Batidas:**
+1. Rádio: *"A água da usina vinha daí. Tentaram afogar ele uma vez. Não deu certo."*
+2. Primeira agarra molhada: *"Pedra molhada cansa a mão. Não fica muito tempo nela."*
+3. **Evento "batidas"** (meio da zona): três pancadas metálicas dentro dos canos, a tela pisca três vezes. É quem entrou para fechar a comporta e não saiu (ficha 11).
+
+**Fichas:** 10 Ordem de alagamento · 11 Bilhete molhado ("três batidas, sempre três") · 12 Carta para a filha (nunca enviada)
+
+### Zona 5: Os Alojamentos (322–420 m)
 **O clímax de terror.** **Visual:** concreto nu, beliches presos às paredes, roupas penduradas, quase nenhuma luz. Neblina fechada (visibilidade baixa).
 **Novidade: os Pendurados de verdade.** Silhuetas grudadas nas paredes que **só se mexem quando ninguém está olhando**.
 - Olhou: eles congelam. Desviou o olhar: eles rastejam na sua direção e, ao voltar a olhar, já estão te encarando.
@@ -90,81 +109,91 @@ Alturas aproximadas (1 stud ≈ 0,28 m). Os dados de cada zona ficam em `src/sha
 1. Patamar com placa "ALOJAMENTOS – 2º TURNO". A lâmpada do patamar falha.
 2. Rádio cortado: *"Eles eram... eram o turno da noite. O seu turno. Sobe sem olhar."*
 3. Revelação silenciosa: num beliche, um crachá com **o mesmo cargo do jogador** ("Técnico de Manutenção – Noturno"). Sem nome.
-4. Fim da zona: o rádio fica mudo por 20 s. Só se ouve a respiração do jogador.
+4. **Evento "silêncio"** (85% da zona): o rádio fica mudo por 20 s. Quando volta: *"...está aí? Perdi você por um tempo."*
 
-**Ficha 4, "Fita de Brandão, lado B" (transcrita):** *"Quem é tocado pelo Breu não morre. Fica. Fica preso nas paredes, olhando para cima. Eles querem sair também. Deus me perdoe, eu lacrei a tampa."*
+**Fichas:** 13 Crachá sem nome (a Celina reage ao ler) · 14 Bilhete: não olhe · 15 Fita de Brandão, lado B
 
-### Zona 5: O Duto de Ventilação (336–448 m)
+### Zona 6: O Poço do Elevador (420–504 m)
+**Visual:** paredes de tijolo, trilhos guia, **cabos de aço** do chão ao teto, luzes de sinalização vermelhas, uma cabine de elevador subindo e descendo sozinha.
+**Novidades:**
+- **Cabos**: dá para escalar, mas com uma mão só a mão escorrega para baixo; cansam 25% mais.
+- **A cabine**: segure na grade e ela te leva para cima (e para baixo). Dá para ficar de pé no teto.
+- Agarras em forma de **suporte de trilho**.
+
+**Batidas:**
+1. Rádio: *"O elevador ficou no automático desde aquela noite. Sobe e desce sozinho, esperando alguém."*
+2. **Evento "cabine cai"**: o segundo carro, com o cabo cortado, despenca pelo poço com um clarão e um estrondo.
+3. O Eco fica mais insistente aqui. Depois de cada fala dele, a Celina verdadeira corrige: *"Se não termina com câmbio... não fui eu."*
+
+**Fichas:** 16 Diário de bordo do elevador (Brandão mandou cortar o cabo) · 17 Aviso: proibido descer · 18 Ordem de lacre da tampa (testemunha: C. Duarte)
+
+### Zona 7: O Duto de Ventilação (504–616 m)
 **Visual:** metal claro, hélices paradas gigantes, **ar frio e luz azulada vindo de cima**. A neblina abre: pela primeira vez dá para ver longe, inclusive o tamanho da queda.
-**Novidade:** agarras mais espaçadas. Exige o **impulso** (Espaço): parkour vertical de verdade.
+**Novidades:** agarras mais espaçadas: exige o **impulso** (Espaço segurado): parkour vertical de verdade.
+**O Enxame:** mariposas atraídas pela lanterna. Com a luz acesa elas se juntam e cobrem a tela; com a lanterna apagada (F) elas se dispersam, mas você escala no escuro. Rádio: *"As mariposas vão atrás da luz. Apaga a lanterna com F!"*
 **Batidas:**
 1. Rádio de volta, aliviado: *"Estou vendo sua lanterna daqui! Falta pouco!"*
-2. Uma hélice volta a girar sozinha por alguns segundos (vento empurra, som metálico).
+2. Uma hélice volta a girar sozinha por ~9 s: o vento cansa as mãos 60% mais rápido e a tela treme.
 3. Últimos 30 m: o Breu acelera. Música sobe. As agarras finais são em sequência, sem viga para descansar.
 4. **A borda vermelha da boca do poço.** O último puxão.
 
-**Ficha 5, "Bilhete na escotilha":** *"Se você chegou até aqui, não olha para trás. Eles vão pedir. — C."*
+**Fichas:** 19 Manual do duto, seção final · 20 Gravação transcrita, rádio da superfície (C. Duarte é a Celina) · 21 Bilhete na escotilha
 
 ### Epílogo: A Superfície
 **Visual:** amanhecer cor de cinza, terra seca, a torre de rádio com a luz vermelha piscando, o canteiro de obras abandonado.
-**Batidas:**
-1. O jogador sai. Silêncio. Vento. A tela clareia.
-2. Ele caminha até a torre de rádio. A cabine está vazia e coberta de poeira de anos. O microfone está ligado. Ao lado, uma fita: *"Celina – mensagem automática – repetir"*.
-3. **Revelação:** a Celina nunca esteve ali naquela noite. Era uma gravação de 1986, em loop. O jogador escalou guiado por uma voz que **ajudou cada pessoa que tentou subir**, e quase ninguém conseguiu.
-4. **Escolha final (co-op e solo):** ao lado da boca do poço há a alavanca da **tampa de lacre**.
-   - **Fechar a tampa:** o Breu fica preso. Quem ainda está escalando fica preso também. *Final "O Lacre".*
-   - **Deixar aberta:** espera os outros. O Breu também pode sair. *Final "A Espera"* (a próxima descida começa com o céu escurecendo: gancho para a temporada seguinte).
-   - Em co-op a escolha é de **quem chegar primeiro**, o que gera tensão real entre os jogadores.
+**Batidas (implementadas em `src/server/Ending.luau` e `src/client/Ending.client.luau`):**
+1. O jogador sai. Silêncio. Vento. Aviso: *"A torre de rádio... e a tampa do poço. A escolha é sua."*
+2. **Cabine de rádio** ao pé da torre: o prompt "Ouvir a fita" toca a cena. A cabine está vazia, o microfone ligado, uma fita gira: *"CELINA – MENSAGEM AUTOMÁTICA – REPETIR"*.
+3. **Revelação:** a Celina nunca esteve ali. Era a gravação de 1986 (a ficha 20 já insinua isso).
+4. **Escolha final**, do **primeiro jogador que sair**:
+   - **Alavanca "Fechar a tampa"** → *Final "O Lacre"*: a tampa desliza sobre a boca em 5 s; quem ainda está escalando fica preso (vira espectador). *"Lá embaixo, alguém bate na chapa. Três batidas."*
+   - **Caixote "Deixar aberta"** → *Final "A Espera"*: a rodada segue até os outros saírem ou caírem. *"Algo sobe pelo poço. Chama você pelo nome. Com a sua voz."*
+   - Sem escolha, a rodada termina normalmente.
+5. **Final verdadeiro**: se quem escolheu leu **todas as 21 fichas** (em qualquer rodada; fica salvo), depois do final escolhido vem *"A Segunda Fita"*: Brandão está vivo, levou as amostras e abriram o **Poço-8** (gancho de sequência). Quem leu tudo também vê, na cena da torre, a segunda fita atrás do rádio.
 
 ---
 
 ## 4. Colecionáveis: Fichas de Turno
 
-15 fichas no total (3 por zona), em lugares fora da rota principal (recompensam explorar arriscando stamina). Ao pegar uma, a ficha aparece datilografada na tela; ler pausa o tempo **só para você** (o Breu continua subindo). Coletar todas desbloqueia o **final verdadeiro**: na torre, uma segunda fita revela onde Brandão está (gancho de sequência).
+**21 fichas** (3 por zona), em desvios fora da rota principal (com agarras-ponte até elas): recompensam explorar gastando fôlego. Uma prancheta com papel; aperte **E** para ler. A leitura abre um papel datilografado na tela **sem pausar nada**: o Breu continua subindo. Fichas já lidas ficam apagadas ("Reler ficha"). O progresso é salvo no DataStore (`PocoSete_Fichas_v1`) e soma entre rodadas. Ler todas libera o **final verdadeiro**.
 
-Temas das 15 fichas:
-1. Ordem de serviço 7-114 (a decisão de continuar)
-2. Escala do turno da noite (lista de nomes riscados)
-3. Diário de J. Paiva: a voz lá de baixo
-4. Inventário dos andaimes ("madeira comprometida, não substituir")
-5. Carta de um operário para a filha, nunca enviada
-6. Aviso: "proibido descer sem autorização da chefia"
-7. Relatório técnico RT-31 (calor e luz)
-8. Escala de manutenção da usina, sempre com o mesmo turno
-9. Recibo de compra de 400 lâmpadas extras
-10. Crachá sem nome: "Técnico de Manutenção – Noturno"
-11. Bilhete: "não olhe pra eles"
-12. Fita de Brandão, lado B
-13. Ordem de lacre da tampa, assinada
-14. Manual do duto de ventilação (o último trecho sem descanso)
-15. Bilhete na escotilha, assinado "C."
+| Zona | Fichas |
+|---|---|
+| 1 Câmara | 1 Ordem de serviço 7-114 · 2 Escala do turno da noite · 3 Leitura do sismógrafo, 13/08 |
+| 2 Galerias | 4 Diário de turno, J. Paiva · 5 Inventário dos andaimes · 6 Protocolo de rádio da superfície |
+| 3 Usina | 7 Relatório técnico RT-31 · 8 Escala de manutenção da usina · 9 Recibo: 400 lâmpadas extras |
+| 4 Cisterna | 10 Ordem de alagamento · 11 Bilhete molhado · 12 Carta para a filha |
+| 5 Alojamentos | 13 Crachá sem nome · 14 Bilhete: não olhe · 15 Fita de Brandão, lado B |
+| 6 Elevador | 16 Diário de bordo do elevador · 17 Aviso: proibido descer · 18 Ordem de lacre da tampa |
+| 7 Duto | 19 Manual do duto · 20 Gravação transcrita, rádio da superfície · 21 Bilhete na escotilha |
+
+O texto completo está em `src/shared/Story.luau`.
 
 ---
 
-## 5. Roteiro de rádio (falas da Celina)
+## 5. Rádio: a Celina e o Eco
 
-Gatilhos por altura/evento. Texto curto, no máximo 2 linhas na tela.
+Caixa de rádio no canto da tela, texto datilografado, fila com prioridade. Cada gatilho toca **uma vez por rodada** (alguns se repetem com intervalo: Breu perto, morte, Maré). Todas as falas estão em `Story.Radio`.
 
-| Gatilho | Fala |
+**A regra do câmbio:** toda fala verdadeira da Celina termina com **"Câmbio."** O **Eco** (da Usina em diante, a cada 70–130 s) imita o rádio com conselhos que levam ao perigo ("Solta a mão. Pode soltar. Eu te pego.") e **nunca diz câmbio**. O texto dele sai levemente corrompido. A ficha 6 ensina a regra; depois da primeira fala do Eco, a Celina avisa: *"Se não termina com câmbio... não fui eu."*
+
+| Gatilho | Fala (resumo) |
 |---|---|
-| Início | "...alguém na Câmara? Aqui é a Celina, da superfície. Se você está me ouvindo, não fica parado." |
-| Primeira agarra | "Isso. Uma mão de cada vez. Olha pra baixo pra puxar o corpo." |
-| Primeira viga | "Descansa os braços quando der." |
-| Breu desperta | "Ele está acordando de novo. Sobe. Sobe agora." |
-| Stamina baixa (1ª vez) | "Respira. Acha um lugar pra apoiar o pé." |
-| Entrada Galerias | "Os andaimes eram pra durar três meses. Testa antes de pôr o peso." |
-| Agarra quebra (1ª vez) | "Cuidado com a madeira escura!" |
-| Entrada Usina | "A usina nunca foi desligada. O Brandão não deixou." |
-| Blackout | "...a luz... aguenta firme..." |
-| Entrada Alojamentos | "Eles eram o turno da noite. O seu turno. Sobe sem olhar." |
-| Primeiro Pendurado se mexendo | "Eles só andam quando ninguém olha. Olha de relance." |
-| Grito de Pendurado (1ª vez) | "Não encara! Eles gostam quando a gente encara." |
-| Primeiro Rastejante caçando | "Fica quieto. Eles não enxergam... eles escutam." |
-| Maré do Breu (1ª vez) | "Segura firme! Ele está subindo mais rápido!" |
-| Entrada Duto | "Estou vendo sua lanterna daqui! Falta pouco!" |
-| Breu a menos de 8 m | "Mais rápido! Ele está logo abaixo de você!" |
-| Morte (com vidas) | "Eu te vi cair... tenta de novo do patamar." |
-| Saída | (silêncio, só vento) |
+| Início | "...alguém na Câmara? Aqui é a Celina, da superfície." |
+| Primeira agarra / viga / patamar | Ensina puxar, descansar e onde é seguro. |
+| Breu desperta | "Ele está acordando de novo. Sobe. Sobe agora!" |
+| Stamina baixa | "Respira. Segura com as duas mãos." |
+| Entrada de cada zona | Uma fala por zona (ver seções acima). |
+| Impulso | "Segura o Espaço pra juntar força antes de pular." |
+| Agarra quebra / móvel / molhada / cabo / cabine | Uma fala ensinando cada tipo, na primeira vez. |
+| Cachoeira / corrente | "Sai de baixo da água!" / "Solta lá no alto do balanço e pula." |
+| Rastejante / Pendurado se mexe / grito | "Eles escutam." / "Olha de relance." / "Não encara!" |
+| Capataz / sirene | "Não deixa a luz te achar." / "A sirene! Ele te viu!" |
+| Gavinhas | "Não segura no que está preto! Aquilo é dele!" |
+| Enxame | "Apaga a lanterna com F!" |
+| Eventos | blackout (cortado), silêncio (volta depois de 20 s), cabine cai, hélice |
+| Reta final | "Daqui pra cima não tem onde parar." |
+| Maré / Breu perto / morte | Avisos que podem repetir. |
 
 ---
 
@@ -173,8 +202,10 @@ Gatilhos por altura/evento. Texto curto, no máximo 2 linhas na tela.
 - **Co-op de 1 a 6 jogadores** no mesmo poço. O Breu sobe para todos e acelera se todos estiverem muito acima dele.
 - Vidas por rodada: renascer no último patamar **só se ele ainda estiver acima do Breu**.
 - Quem morre de vez vira espectador do jogador vivo mais alto.
-- A agarra que quebra quebra para todos (e volta depois de alguns segundos): gera momentos de "espera, eu ia usar essa!".
-- Escolha final da tampa: decidida por quem chega primeiro.
+- A agarra que quebra quebra para todos (e volta depois de alguns segundos).
+- Eventos de zona disparam pelo jogador mais alto e acontecem para todos.
+- Pendurados: em co-op, um vigia enquanto o outro sobe.
+- Escolha final da tampa: de quem sai primeiro (pode trancar os outros lá embaixo).
 
 ---
 
@@ -182,22 +213,20 @@ Gatilhos por altura/evento. Texto curto, no máximo 2 linhas na tela.
 
 | Elemento | Status |
 |---|---|
-| Mãos, stamina, impulso, mãos visíveis | ✅ feito (`ClimbController.client.luau`) |
-| 5 zonas com clima próprio, geradas por seed | ✅ feito (`Zones.luau`, `LevelGenerator.luau`, `Effects.client.luau`) |
-| Patamares (checkpoints) com placa e luz | ✅ feito |
-| Vigas de descanso | ✅ feito |
-| Agarras que quebram / deslizam, canos quentes | ✅ feito (`Hazards.luau`) |
-| O Breu, rodadas, vidas, espectador | ✅ feito (`Threat.luau`, `Main.server.luau`, `HUD.client.luau`) |
-| Pendurados com IA (andam quando ninguém olha, grito, agarrão) | ✅ feito (`server/AI/Pendurado.luau`) |
-| Rastejantes com IA (caçam pelo som, evitam luz, mordida) | ✅ feito (`server/AI/Rastejante.luau`) |
-| Diretor de ritmo + Maré do Breu | ✅ feito (`server/AI/Director.luau`) |
-| Eco, Capataz, Gavinhas, Enxame | ⏳ planejados em `IA_INIMIGOS.md` |
-| Títulos de zona, altímetro, alerta do Breu | ✅ feito |
-| Recorde no DataStore + leaderstats | ✅ feito (`Progress.luau`) |
-| Superfície com torre de rádio | ✅ feito (geometria básica) |
-| Rádio da Celina (falas por gatilho) | ⏳ próximo |
-| Fichas de turno (colecionáveis) | ⏳ próximo |
-| Eventos roteirizados (carrinho, blackout, hélice) | ⏳ |
-| Cena da torre + escolha da tampa | ⏳ |
-| Sons (IDs da Creator Store) | ⏳ campos vazios em `ClimbConfig.Sounds` e no topo de `Effects.client.luau` |
+| Mãos, stamina, impulso carregado, mantle, escorregar, câmera com peso | ✅ `ClimbController.client.luau`, `CameraFeel.client.luau` |
+| 7 zonas com clima próprio, geradas por seed | ✅ `Zones.luau`, `LevelGenerator.luau`, `Decor.luau` |
+| Patamares, vigas, agarras que quebram / deslizam, canos quentes | ✅ `Hazards.luau` |
+| Agarras molhadas, cachoeiras, correntes pendulares | ✅ (Cisterna) |
+| Cabos de aço, cabine do elevador | ✅ (Poço do Elevador); movimento determinístico em `Motion.luau` |
+| O Breu, rodadas, vidas, espectador | ✅ `Threat.luau`, `Main.server.luau`, `HUD.client.luau` |
+| Pendurados, Rastejantes, Diretor + Maré | ✅ `server/AI/` |
+| Capataz, Eco, Gavinhas, Enxame | ✅ `AI/Capataz.luau`, `AI/Eco.luau`, `AI/Gavinhas.luau`, `Swarm.client.luau` |
+| Animações dos inimigos (respiração, trancos, boca abrindo ao encarar) | ✅ `EnemyAnimator.client.luau` |
+| Rádio da Celina + regra do câmbio | ✅ `Radio.client.luau`, `Story.luau` |
+| 21 fichas de turno com leitura e DataStore | ✅ `server/Fichas.luau`, `Fichas.client.luau` |
+| Eventos roteirizados (carrinho, blackout, batidas, silêncio, cabine, hélice) | ✅ `server/Events.luau` |
+| Cena da torre, escolha da tampa, 3 finais | ✅ `server/Ending.luau`, `Ending.client.luau` |
+| Recorde no DataStore + leaderstats | ✅ `Progress.luau` |
+| Sons (IDs da Creator Store) | ⏳ campos vazios (ver `ARTE.md`) |
 | Arte dos módulos feita à mão no Studio | ⏳ hoje tudo é gerado por código com peças simples |
+| Teste no Studio | ⏳ nada foi testado ainda: ver roteiro de teste em `IA_INIMIGOS.md` |

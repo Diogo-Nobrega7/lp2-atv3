@@ -139,32 +139,39 @@ Dormant ─▶ Idle (vaga, 3 studs/s) ──ouviu ruído──▶ Investigate (9
 
 Feito: sobe acelerando, alcança quem ficou para trás (catch-up), Maré controlada pelo Diretor.
 
+Feito também:
+- **Gavinhas** (`AI/Gavinhas.luau`) ✅: em toda Maré, 4 tentáculos escuros crescem (2 s) de 12 a 24 studs acima da superfície, perto dos jogadores. Agarras a até 2,2 studs de uma gavinha ficam pretas (atributo `Tainted`): a mão escorrega devagar (5 studs/s). Somem quando a Maré acaba. Rádio: *"Não segura no que está preto!"*
+- **Respiração** ✅: a superfície do Breu sobe e desce alguns studs (só visual, em `Threat.place`).
+
 Planejado:
-- **Gavinhas:** durante a Maré, tentáculos escuros sobem pelas paredes 10–20 studs à frente da superfície, em colunas aleatórias. Agarrar uma agarra tocada por uma gavinha faz a mão escorregar. Aviso: a agarra fica escura e "pinga" antes.
-- **Respiração:** a superfície do Breu sobe e desce alguns studs num ritmo lento, dando uma "pulsação" visível e audível.
 - **Fome:** se um jogador passa muito tempo parado (ex.: lendo fichas), o Breu acelera só um pouco na coluna dele (visual), sem quebrar a justiça.
 
 ---
 
-## 7. Próximos inimigos (planejados)
+## 7. Inimigos novos
 
-### 7.1 Eco ⏳: Alojamentos e Duto
+### 7.1 Eco ✅ (`AI/Eco.luau`): da Usina em diante
 **Conceito:** algo no poço aprendeu a imitar o rádio. Fala com a voz da Celina, mas mente.
-**Comportamento:** em momentos de BuildUp, o Diretor dispara uma fala falsa ("Vai pela esquerda, é mais seguro!") apontando para um trecho com agarras que quebram ou com um Rastejante parado.
-**Regra para o jogador:** a Celina de verdade sempre termina com "câmbio". O Eco nunca diz "câmbio". O roteiro ensina isso cedo, numa ficha.
-**Implementação:** sem modelo. Um módulo `Eco.luau` escolhe um alvo de "isca" nos spawns do gerador e dispara o `Announce` com estilo `radio`. Custo quase zero.
+**Comportamento:** durante o BuildUp do Diretor, a cada 70–130 s, escolhe um jogador nas zonas 3+ e manda só para ele uma fala falsa de `Story.EcoLines` (sem repetir na rodada): "Desce um pouquinho, tem um patamar logo abaixo de você."
+**Regra para o jogador:** a Celina de verdade sempre termina com **"Câmbio."** O Eco nunca. A ficha 6 ensina; o texto do Eco sai com letras trocadas; 25 s depois a Celina avisa: *"Se não termina com câmbio... não fui eu."*
+**Implementação:** sem modelo; usa o remote `StoryEvent` ("eco"). O cliente (`Radio.client.luau`) mostra na mesma caixa de rádio.
 
-### 7.2 O Capataz ⏳: evento da Usina
-**Conceito:** figura enorme que patrulha a casa de máquinas num trilho vertical de uma das paredes, com um holofote.
-**Comportamento:** o holofote varre a parede oposta num padrão previsível. Ser pego no feixe por 1 s dispara uma **Maré local** (o Breu acelera) e uma sirene.
-**Regra:** furtividade por tempo: esperar o feixe passar, se esconder atrás de vigas e canos.
-**Implementação:** modelo grande ancorado + `TweenService` no trilho; o feixe é um cone de raycasts a 5 Hz contra os jogadores; reaproveita `Threat.surge`.
+### 7.2 O Capataz ✅ (`AI/Capataz.luau`): Usina
+**Conceito:** figura enorme, de capacete, presa a um carrinho num trilho vertical de uma parede, com um holofote no peito.
+**Comportamento:** segue a altura dos jogadores pelo trilho (4,5 studs/s) e varre o poço com o holofote num vai-e-vem previsível (±55°). Exposição sobe enquanto o jogador está dentro do cone (11°, alcance 75, com linha de visão) e cai fora dele; o feixe fica **vermelho** quando a exposição passa da metade. Com 1 s de exposição: **sirene** (Maré curta de 4 s a 2,2×, perda de 10 de fôlego, evento `sirene` no rádio) e 25 s de recarga.
+**Regra:** furtividade por tempo: esperar o feixe passar, ou subir pelo outro lado da viga.
+**Animação (cliente):** respiração pesada, cabeça balançando e tremendo no alerta (`EnemyAnimator.client.luau`).
 
-### 7.3 Enxame ⏳: Duto de Ventilação
-**Conceito:** mariposas pálidas atraídas pela lanterna (feature futura).
-**Comportamento:** com a lanterna ligada, o enxame se aproxima e cobre a tela (visibilidade baixa). Desligar dispersa, mas aí você escala no escuro.
-**Regra:** gerenciar luz contra visão.
-**Implementação:** só no cliente (partículas), com densidade controlada pelo Diretor.
+### 7.3 Enxame ✅ (`Swarm.client.luau`): Duto de Ventilação
+**Conceito:** mariposas pálidas atraídas pela lanterna (**F** liga/desliga).
+**Comportamento:** com a lanterna acesa numa zona `swarm`, a densidade sobe em ~9 s até cobrir a tela (mariposas na tela + partículas em volta da lanterna). Apagar dispersa em ~2,5 s, mas você escala no escuro. Durante o Relax do Diretor, a densidade máxima cai para 50%.
+**Implementação:** só no cliente; publica `Swarm` (0–1) no `LocalPlayer`.
+
+### 7.4 Animações no cliente ✅ (`EnemyAnimator.client.luau`)
+Cada peça é recolocada a cada quadro a partir da peça principal (pose de descanso + deslocamento), só para inimigos a até 120 studs da câmera. Nada é replicado.
+- **Pendurado:** respira, dá trancos de cabeça a cada 0,6–3 s, mexe os dedos; quando você encara, a cabeça treme e **a boca abre** (aviso do grito). Rastejando, os braços alternam como quem escala. **Congelado, fica totalmente imóvel**: a regra continua legível.
+- **Rastejante:** cabeça e mandíbula tremem, espinha ondula; muito mais agitado em `Hunt`.
+- **Capataz:** ver 7.2.
 
 ---
 
@@ -186,10 +193,13 @@ Planejado:
 1. Solo, zona 2: fique parado no meio da parede e agarre rápido 3 vezes. O Rastejante mais próximo deve passar para `Investigate` → `Hunt`.
 2. Pare de agarrar por 4 s pendurado. Ele deve voltar para `Investigate`.
 3. Suba até um patamar com ele caçando. Ele deve parar na borda da luz e entrar em `Retreat`.
-4. Zona 4: encare um Pendurado. A tela distorce e em ~2,5 s vem o grito.
+4. Zona 5 (Alojamentos): encare um Pendurado. A tela distorce e em ~2,5 s vem o grito.
 5. Vire de costas para um Pendurado a ~20 studs. Ele deve se aproximar (`Creeping`). Olhe: `Frozen`.
 6. 2 jogadores (Test → Clients and Servers): um olha para o Pendurado, o outro sobe. Ele não deve se mexer.
 7. Leve 2 ataques seguidos: o Diretor deve entrar em `Peak` e depois `Relax` (inimigos param de atacar por ~22 s).
+8. Zona 3: fique parado no feixe do Capataz. Ele avermelha e, em ~1 s, toca a sirene (Maré curta).
+9. Provoque uma Maré (ou espere): gavinhas pretas crescem acima do Breu; agarras perto delas escurecem e a mão escorrega.
+10. Zona 7 com a lanterna acesa (F): as mariposas cobrem a tela em ~9 s. Apague: elas somem.
 
 ---
 
@@ -203,8 +213,9 @@ Planejado:
 | 4 | Testar no Studio e ajustar (seção 8) | ⏳ você, no PC |
 | 5 | Sons dos inimigos (IDs em `Effects.client.luau`, tabela `SOUND_IDS`) | ⏳ |
 | 6 | Movimento suavizado no cliente (hoje o servidor move e a replicação pode "picotar"; para o Pendurado isso até ajuda o clima) | ⏳ |
-| 7 | Animação: membros do Rastejante mexendo, cabeça do Pendurado inclinando | ⏳ |
-| 8 | Eco (é barato e reforça o roteiro) | ⏳ |
-| 9 | Gavinhas do Breu | ⏳ |
-| 10 | Capataz (evento da Usina) | ⏳ |
-| 11 | Enxame (depende da lanterna) | ⏳ |
+| 7 | Animação: pernas do Rastejante (servidor) + respiração, trancos e boca (cliente) | ✅ |
+| 8 | Eco | ✅ |
+| 9 | Gavinhas do Breu | ✅ |
+| 10 | Capataz | ✅ |
+| 11 | Enxame + lanterna (F) | ✅ |
+| 12 | Testar os novos no Studio: feixe do Capataz (zona 3), Eco no rádio, gavinhas na Maré, enxame com F | ⏳ você, no PC |

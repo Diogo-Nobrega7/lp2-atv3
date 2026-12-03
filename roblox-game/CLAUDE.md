@@ -3,7 +3,7 @@
 - `ROTEIRO.md`: história, zonas, falas, colecionáveis, finais. É a referência de conteúdo.
 - `PLANO.md`: setup, arquitetura, fases e próximos passos.
 - `ARTE.md`: bíblia visual (paleta por zona, linguagem visual, props substituíveis, sons pendentes).
-- `IA_INIMIGOS.md`: design das IAs (Diretor, Pendurado, Rastejante, Breu) e dos inimigos planejados.
+- `IA_INIMIGOS.md`: design das IAs (Diretor, Pendurado, Rastejante, Breu, Eco, Capataz, Gavinhas, Enxame).
 - Convenções e fluxo de teste: skill `roblox-dev` (`.claude/skills/roblox-dev/SKILL.md`).
 
 Comandos (rodar dentro de `roblox-game/`):
@@ -12,12 +12,14 @@ Comandos (rodar dentro de `roblox-game/`):
 - `stylua src` / `selene src`: formatação e lint
 
 Mapa dos sistemas:
-- `src/shared/`: `ClimbConfig` (feel da escalada), `GameConfig` (rodada/Breu), `AIConfig` (inimigos/Diretor), `Zones` (dados das 5 zonas), `WallSpace` (coordenadas (u, y) nas paredes), `Remotes`
-- `src/server/`: `Main.server` (loop de rodadas, morte, checkpoints), `LevelGenerator` (poço por seed), `Decor` (cenário por zona, superfície, patamares), `Threat` (o Breu), `Hazards` (agarras que quebram, canos), `Progress` (leaderstats + DataStore), `AI/` (`AIManager`, `Senses`, `Director`, `Pendurado`, `Rastejante`, `AIUtil`)
-- `src/client/`: `ClimbController` (mãos), `HandRig` (modelo das mãos), `CameraFeel` (inclinação, tranco, passos, respiração), `HUD` (UI + espectador), `Effects` (clima, pós-processamento, lanterna, reação a inimigos e à Maré), `Ambience` (luzes piscando, peças girando, poeira, vento de velocidade, névoa do Breu)
+- `src/shared/`: `ClimbConfig` (feel da escalada), `GameConfig` (rodada/Breu), `AIConfig` (inimigos/Diretor), `Zones` (dados das 7 zonas), `WallSpace` (coordenadas (u, y) nas paredes), `Motion` (movimento determinístico de correntes e cabine pelo relógio do servidor), `Story` (todo o texto: rádio, Eco, fichas, finais), `Remotes`
+- `src/server/`: `Main.server` (loop de rodadas, morte, checkpoints), `LevelGenerator` (poço por seed + pontos de ficha), `Decor` (cenário por zona), `Threat` (o Breu), `Hazards` (agarras que quebram, canos, correntes/cabine a 10 Hz), `Progress` (leaderstats + DataStore), `Fichas` (colecionáveis + DataStore), `Events` (eventos roteirizados por zona), `Ending` (torre, tampa, finais), `AI/` (`AIManager`, `Senses`, `Director`, `Pendurado`, `Rastejante`, `Capataz`, `Eco`, `Gavinhas`, `AIUtil`)
+- `src/client/`: `ClimbController` (mãos), `HandRig` (modelo das mãos), `CameraFeel` (inclinação, tranco, passos, respiração), `HUD` (UI + espectador), `Effects` (clima, pós-processamento, lanterna F, reação a inimigos, água, Maré), `Ambience` (luzes piscando, peças girando, poeira, vento, blackout), `Movers` (correntes/cabine suaves), `EnemyAnimator` (respiração/trancos dos inimigos), `Radio` (caixa de rádio), `Fichas` (tela de leitura), `Swarm` (mariposas), `Ending` (cena da torre e finais)
 
-Comunicação entre scripts do cliente: atributos locais no `LocalPlayer` (`Stamina`, `HandsHeld`, `LaunchedAt`, `LaunchPower`, `LaunchCharge`, `GripTarget`, `GripSide`, `Resting`, `Slipping`, `ImpactAt`/`ImpactStrength`, `MantledAt`).
-Inimigos publicam `State` (e `Stare` no Pendurado) como atributos do próprio modelo.
-Estado global: atributos no `workspace` (`RoundState`, `ThreatY`, `ThreatActive`, `ThreatSurging`, `TopY`, `DirectorPhase`, `DebugAI`) e no `Player` (`Alive`, `Lives`, `Finished`, `Checkpoint`).
+Remotes: `Announce`, `GripPart`, `AIReport`, `EnemyHit`, `Surge`, `StoryEvent` (nome, dados), `FichaRead` (id, nova?, total), `Ending` (escolha, nome, verdadeiro?).
+Comunicação entre scripts do cliente: atributos locais no `LocalPlayer` (`Stamina`, `HandsHeld`, `LaunchedAt`, `LaunchPower`, `LaunchCharge`, `GripTarget`, `GripSide`, `Resting`, `Slipping`, `ImpactAt`/`ImpactStrength`, `MantledAt`, `GripEvent`/`GripEventAt`, `UnderWater`, `LampOn`, `Swarm`).
+Inimigos publicam `State` (e `Stare` no Pendurado, `Alert` no Capataz) como atributos do próprio modelo. Agarras: atributos `Wet`, `Tainted`, `Crumble`.
+Estado global: atributos no `workspace` (`RoundState`, `ThreatY`, `ThreatActive`, `ThreatSurging`, `TopY`, `DirectorPhase`, `DebugAI`, `Blackout`, `FanBoost`, `EndingChoice`, `LidClosed`) e no `Player` (`Alive`, `Lives`, `Finished`, `Checkpoint`, `FichasMask`, `FichasCount`).
+Controles: mouse esquerdo/direito = mãos, Espaço segurado = impulso, E = ler ficha / interagir, F = lanterna.
 
 Identidade: o jogo é ORIGINAL. Inspiramo-nos no gênero (escalada com mãos independentes + terror vertical), mas não usamos nome, personagens, arte, sons, mapas ou visual de nenhum jogo existente.
