@@ -74,8 +74,10 @@ local function build()
 end
 
 local function place()
-	body.CFrame = CFrame.new(0, y - THICKNESS / 2, 0)
-	surface.CFrame = CFrame.new(0, y, 0)
+	-- "respiração": a superfície visível sobe e desce devagar (a altura que mata continua sendo `y`)
+	local breathe = math.sin(os.clock() * 0.9) * 1.2 + math.sin(os.clock() * 2.3) * 0.3
+	body.CFrame = CFrame.new(0, y + breathe - THICKNESS / 2, 0)
+	surface.CFrame = CFrame.new(0, y + breathe, 0)
 	workspace:SetAttribute("ThreatY", y)
 end
 

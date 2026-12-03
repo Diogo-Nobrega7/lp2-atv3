@@ -51,6 +51,8 @@ Story.Radio = {
 	reta_final = "Daqui pra cima não tem onde parar. Vai de uma vez. Câmbio.",
 
 	mare = "Segura firme! Ele está subindo mais rápido! Câmbio.",
+	gavinha = "Não segura no que está preto! Aquilo é dele! Câmbio.",
+	sirene = "A sirene! Ele te viu! Sobe, sobe! Câmbio.",
 	breu_perto = "Mais rápido! Ele está logo abaixo de você! Câmbio.",
 	morte = "Eu te vi cair... tenta de novo do patamar. Câmbio.",
 }

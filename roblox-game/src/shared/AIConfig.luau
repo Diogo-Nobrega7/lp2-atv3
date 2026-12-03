@@ -55,6 +55,43 @@ local AIConfig = {
 		InvestigateTimeout = 7,
 	},
 
+	-- Eco: imita o rádio da Celina para levar o jogador ao erro (sem modelo; ver Story.EcoLines)
+	Eco = {
+		MinZone = 3, -- só a partir da Usina (o jogador já ouviu bastante a Celina verdadeira)
+		IntervalMin = 70,
+		IntervalMax = 130,
+	},
+
+	-- Capataz: figura enorme num trilho da Usina; o holofote varre o poço
+	Capataz = {
+		FollowSpeed = 4.5, -- studs/s subindo/descendo o trilho atrás dos jogadores
+		SweepSpeed = 0.55, -- rad/s do vai-e-vem do holofote
+		SweepAmplitude = math.rad(55),
+		BeamHalfAngle = math.rad(11),
+		BeamRange = 75,
+		ExposeTime = 1, -- segundos no feixe para disparar o alarme
+		ExposeDecay = 0.8, -- quanto a exposição cai por segundo fora do feixe
+		AlarmCooldown = 25,
+		AlarmSurgeDuration = 4,
+		AlarmSurgeMultiplier = 2.2,
+		AlarmStamina = 10,
+	},
+
+	-- Gavinhas: durante a Maré, tentáculos do Breu sobem pelas paredes e "contaminam" agarras
+	Gavinhas = {
+		Count = 4,
+		HeightMin = 12,
+		HeightMax = 24,
+		GrowTime = 2,
+		TaintRadius = 2.2, -- agarras a esta distância da gavinha ficam contaminadas (a mão escorrega)
+	},
+
+	-- Enxame: mariposas atraídas pela lanterna (só no cliente, zonas com `swarm`)
+	Enxame = {
+		GrowTime = 9, -- segundos de lanterna acesa até o enxame cobrir a tela
+		DisperseTime = 2.5,
+	},
+
 	-- Diretor: controla o ritmo (tensão sobe -> pico -> alívio)
 	Director = {
 		IntensityDecay = 0.04, -- por segundo

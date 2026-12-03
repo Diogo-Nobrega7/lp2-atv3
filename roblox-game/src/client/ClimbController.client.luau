@@ -322,8 +322,9 @@ local function tryGrab(hand: Hand): boolean
 	lastGrabAt = now
 	-- tipo de agarra (o rádio usa para dar dicas na primeira vez)
 	local parentModel = part.Parent
-	local kind = if part:GetAttribute("Crumble")
-		then "crumble"
+	local kind = if part:GetAttribute("Tainted")
+		then "tainted"
+		elseif part:GetAttribute("Crumble") then "crumble"
 		elseif part:GetAttribute("Wet") then "wet"
 		elseif CollectionService:HasTag(part, "Cable") then "cable"
 		elseif CollectionService:HasTag(part, "MovingHold") then "moving"
@@ -580,6 +581,18 @@ RunService.RenderStepped:Connect(function(dt)
 			if slipK > 0 then
 				h.localPoint += part.CFrame:VectorToObjectSpace(Vector3.new(0, -Config.SlipSpeed * slipK * dt, 0))
 				local half = part.Size / 2 + Vector3.one * 0.25
+				local lp = h.localPoint
+				if math.abs(lp.X) > half.X or math.abs(lp.Y) > half.Y or math.abs(lp.Z) > half.Z then
+					release(h)
+					play(sounds.slip)
+					continue
+				end
+				slipping = true
+			end
+			-- agarra contaminada pela gavinha do Breu: escorrega rápido
+			if part:GetAttribute("Tainted") then
+				h.localPoint += part.CFrame:VectorToObjectSpace(Vector3.new(0, -5 * dt, 0))
+				local half = part.Size / 2 + Vector3.one * 0.2
 				local lp = h.localPoint
 				if math.abs(lp.X) > half.X or math.abs(lp.Y) > half.Y or math.abs(lp.Z) > half.Z then
 					release(h)

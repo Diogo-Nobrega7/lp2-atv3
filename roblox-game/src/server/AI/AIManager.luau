@@ -2,7 +2,16 @@
 -- Ponto de entrada das IAs: cria os inimigos de cada rodada a partir dos spawns do gerador
 -- e atualiza Sentidos -> Diretor -> inimigos todo frame.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local WallSpace = require(Shared:WaitForChild("WallSpace"))
+local Zones = require(Shared:WaitForChild("Zones"))
+
 local AIUtil = require(script.Parent:WaitForChild("AIUtil"))
+local Capataz = require(script.Parent:WaitForChild("Capataz"))
+local Eco = require(script.Parent:WaitForChild("Eco"))
+local Gavinhas = require(script.Parent:WaitForChild("Gavinhas"))
 local Director = require(script.Parent:WaitForChild("Director"))
 local Pendurado = require(script.Parent:WaitForChild("Pendurado"))
 local Rastejante = require(script.Parent:WaitForChild("Rastejante"))
@@ -18,6 +27,7 @@ function AIManager.init()
 	Senses.init()
 	Director.init()
 	AIUtil.init()
+	Gavinhas.init()
 end
 
 -- level: LevelGenerator.Level (tipo não importado para evitar dependência circular)
@@ -25,6 +35,8 @@ function AIManager.reset(level: any)
 	table.clear(enemies)
 	Senses.reset()
 	Director.reset()
+	Eco.reset()
+	Gavinhas.reset()
 	for _, spawn in level.enemySpawns do
 		local ok, enemy = pcall(function(): any
 			if spawn.kind == "Pendurado" then
@@ -38,6 +50,17 @@ function AIManager.reset(level: any)
 			table.insert(enemies, enemy)
 		elseif not ok then
 			warn("[AI] falha ao criar", spawn.kind, enemy)
+		end
+	end
+	-- chefes de zona
+	for index, zone in Zones.list() do
+		if zone.capataz then
+			local ok, enemy = pcall(Capataz.new, level.enemyFolder, math.random() * WallSpace.PERIMETER, index)
+			if ok then
+				table.insert(enemies, enemy :: any)
+			else
+				warn("[AI] falha ao criar o Capataz", enemy)
+			end
 		end
 	end
 end
@@ -106,6 +129,7 @@ function AIManager.step(dt: number, lowestY: number?, heights: { [Player]: numbe
 	for _, enemy in enemies do
 		enemy:update(dt)
 	end
+	Eco.step(dt)
 	updateDebug(dt)
 end
 

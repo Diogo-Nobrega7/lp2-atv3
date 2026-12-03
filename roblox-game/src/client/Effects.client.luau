@@ -232,6 +232,14 @@ for _, inst in CollectionService:GetTagged("Rastejante") do
 	hookCrawler(inst)
 end
 
+-- F liga/desliga a lanterna (o Enxame do Duto é atraído por ela)
+player:SetAttribute("LampOn", true)
+game:GetService("UserInputService").InputBegan:Connect(function(input, processed)
+	if not processed and input.KeyCode == Enum.KeyCode.F then
+		player:SetAttribute("LampOn", player:GetAttribute("LampOn") == false)
+	end
+end)
+
 -- Loop --------------------------------------------------------------------------------------------
 local lastLaunchSeen = 0
 local speedFov = 0
@@ -324,7 +332,7 @@ RunService:BindToRenderStep("ClimbEffects", Enum.RenderPriority.Camera.Value + 1
 	end
 	lampFlicker = damp(lampFlicker, 1, 6, dt)
 	local alive = player.Character ~= nil and player:GetAttribute("Alive") ~= false
-	lampLight.Enabled = alive and not atSurface
+	lampLight.Enabled = alive and not atSurface and player:GetAttribute("LampOn") ~= false
 	lampLight.Brightness = 1.1 * lampFlicker
 
 	-- tremor de câmera quando o Breu está muito perto ou no susto

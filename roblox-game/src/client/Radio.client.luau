@@ -240,7 +240,7 @@ Remotes.get(Remotes.Names.StoryEvent).OnClientEvent:Connect(function(name: strin
 		eco(data)
 	elseif name == "radio" and typeof(data) == "string" then
 		say(data, 2)
-	elseif name == "cabine_cai" or name == "helice" then
+	elseif name == "cabine_cai" or name == "helice" or name == "sirene" then
 		say(name, 3)
 	end
 end)
@@ -276,7 +276,9 @@ end)
 
 player:GetAttributeChangedSignal("GripEventAt"):Connect(function()
 	local kind = player:GetAttribute("GripEvent")
-	if kind == "crumble" then
+	if kind == "tainted" then
+		say("gavinha", 4)
+	elseif kind == "crumble" then
 		say("agarra_quebra", 3)
 	elseif kind == "wet" then
 		say("agarra_molhada")
@@ -375,6 +377,11 @@ RunService.Heartbeat:Connect(function(dt)
 	-- stamina baixa
 	if ((player:GetAttribute("Stamina") :: number?) or 1) < 0.25 then
 		say("stamina_baixa", 2)
+	end
+
+	-- enxame
+	if ((player:GetAttribute("Swarm") :: number?) or 0) > 0.3 then
+		say("enxame", 3)
 	end
 
 	-- cachoeira
