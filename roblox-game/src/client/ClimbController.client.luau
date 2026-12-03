@@ -1,12 +1,16 @@
 --!strict
 -- Controle de mãos.
 --   Botão esquerdo  = mão esquerda | Botão direito = mão direita
---   Segure para agarrar onde a mira aponta; com a mão presa, OLHE PARA BAIXO para puxar o corpo para cima.
---   Espaço segurando a parede = impulso na direção da câmera.
+--   Segure para agarrar onde a mira aponta (segurar o botão no ar = pega a primeira agarra que passar).
+--   Com a mão presa, OLHE PARA BAIXO para puxar o corpo para cima. Puxe acima de um patamar para subir nele.
+--   Espaço segurando a parede = impulso na direção da câmera (segure para carregar, solte para pular).
+-- Sensação: a mão leva um instante para chegar; uma mão = o corpo balança; duas mãos paradas = descanso;
+-- stamina no fim = a mão escorrega; soltar subindo preserva o embalo.
 -- Roda no cliente: o personagem pertence fisicamente ao jogador, então a física replica sozinha.
 --
 -- Publica no LocalPlayer (atributos locais, lidos por HUD e Effects):
 --   Stamina (0..1), HandsHeld (0..2), LaunchedAt (os.clock do último impulso), GripTarget (bool: mira em algo agarrável)
+--   LaunchCharge (0..1), GripSide (-1 esq, 0, 1 dir), Resting, Slipping, ImpactAt/ImpactStrength (tranco/queda), MantledAt
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -41,6 +45,9 @@ type Hand = {
 	rig: HandRig.Rig,
 	visualCF: CFrame,
 	curl: number,
+	want: boolean, -- botão apertado
+	attach: number, -- 0..1: a mão chegando ao ponto (o puxão entra junto)
+	grabCamY: number, -- altura da câmera ao agarrar (subir no patamar exige ter começado abaixo da borda)
 }
 
 -- Sons --------------------------------------------------------------------------------------------
@@ -62,6 +69,8 @@ local sounds = {
 	launch = makeSound(Config.Sounds.Launch, 0.7),
 	crumble = makeSound(Config.Sounds.Crumble, 0.8),
 	breath = makeSound(Config.Sounds.Breath, 0, true),
+	land = makeSound(Config.Sounds.Land, 0.8),
+	slip = makeSound(Config.Sounds.Slip, 0.5),
 }
 
 local function play(s: Sound?, pitchJitter: number?)
@@ -89,6 +98,9 @@ local function makeHand(name: string, inputType: Enum.UserInputType, side: numbe
 		rig = HandRig.new(side, camera),
 		visualCF = camera.CFrame,
 		curl = 0.4,
+		want = false,
+		attach = 0,
+		grabCamY = 0,
 	}
 end
 
@@ -96,6 +108,30 @@ local hands: { Hand } = {
 	makeHand("Left", Enum.UserInputType.MouseButton1, -1),
 	makeHand("Right", Enum.UserInputType.MouseButton2, 1),
 }
+
+-- Poeira no ponto agarrado (só local) ------------------------------------------------------------
+local dustAttachment = Instance.new("Attachment")
+dustAttachment.Name = "GripDust"
+dustAttachment.Parent = workspace.Terrain
+local dust = Instance.new("ParticleEmitter")
+dust.Texture = "rbxasset://textures/particles/smoke_main.dds"
+dust.Rate = 0
+dust.Lifetime = NumberRange.new(0.4, 0.9)
+dust.Speed = NumberRange.new(1, 3)
+dust.SpreadAngle = Vector2.new(70, 70)
+dust.EmissionDirection = Enum.NormalId.Front
+dust.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 1.1) })
+dust.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 1) })
+dust.Color = ColorSequence.new(Color3.fromRGB(150, 140, 125))
+dust.Acceleration = Vector3.new(0, -5, 0)
+dust.Drag = 4
+dust.LightInfluence = 1
+dust.Parent = dustAttachment
+
+local function puff(pos: Vector3, normal: Vector3, amount: number)
+	dustAttachment.WorldCFrame = CFrame.lookAt(pos, pos + normal)
+	dust:Emit(amount)
+end
 
 -- Estado do personagem ----------------------------------------------------------------------------
 local humanoid: Humanoid?
@@ -107,7 +143,11 @@ local headOffset = Vector3.new(0, 1.5, 0)
 local stamina = Config.StaminaMax
 local groundedTime = 0
 local lastLaunch = 0
+local lastReleaseAt = -math.huge
+local exhaustedUntil = 0
 local idleTime = 0
+local charging = false
+local chargeStart = 0
 
 -- Ruído (para os Rastejantes): guarda o maior ruído desde o último relatório, 0..1 do raio máximo
 local NOISE = AIConfig.Senses.NoiseRadius
@@ -120,6 +160,11 @@ local fallSpeed = 0
 
 local function makeNoise(radius: number)
 	pendingNoise = math.max(pendingNoise, math.clamp(radius / NOISE.Launch, 0, 1))
+end
+
+local function impact(strength: number)
+	player:SetAttribute("ImpactStrength", math.clamp(strength, 0, 1))
+	player:SetAttribute("ImpactAt", os.clock())
 end
 
 local rayParams = RaycastParams.new()
@@ -148,17 +193,37 @@ local function setClimbing(on: boolean)
 	end
 end
 
+local launch: (charge: number) -> ()
+
 local function release(hand: Hand, silent: boolean?)
 	if not hand.held then
 		return
 	end
 	hand.held = false
 	hand.part = nil
+	hand.attach = 0
+	lastReleaseAt = os.clock()
 	if not silent then
 		play(sounds.release)
 	end
 	if heldCount() == 0 then
 		setClimbing(false)
+		-- embalo: soltar no meio de um puxão para cima arremessa o corpo (encadear agarras)
+		if root then
+			local v = root.AssemblyLinearVelocity
+			if v.Y > 2 then
+				root.AssemblyLinearVelocity = Vector3.new(
+					v.X * Config.ReleaseFling,
+					math.min(v.Y * Config.ReleaseFling, Config.ReleaseFlingMax),
+					v.Z * Config.ReleaseFling
+				)
+			end
+		end
+		-- soltou tudo carregando o impulso: pula com o que carregou
+		if charging then
+			charging = false
+			launch(math.clamp((os.clock() - chargeStart) / Config.LaunchChargeTime, 0, 1))
+		end
 	end
 end
 
@@ -175,59 +240,132 @@ local function canGrip(part: BasePart): boolean
 	return not CollectionService:HasTag(part, Config.NoGripTag)
 end
 
-local function aimRaycast(): RaycastResult?
-	return workspace:Raycast(camera.CFrame.Position, camera.CFrame.LookVector * Config.Reach, rayParams)
+-- Raio central; se errar, uma esfera fina tenta de novo (perdoa mira imprecisa no meio do pulo)
+local function aimCast(): RaycastResult?
+	local origin = camera.CFrame.Position
+	local dir = camera.CFrame.LookVector * Config.Reach
+	local result = workspace:Raycast(origin, dir, rayParams)
+	if result and canGrip(result.Instance :: BasePart) then
+		return result
+	end
+	local sphere = workspace:Spherecast(origin, Config.GrabAssistRadius, dir, rayParams)
+	if sphere and canGrip(sphere.Instance :: BasePart) then
+		return sphere
+	end
+	return nil
 end
 
-local function tryGrab(hand: Hand)
-	if not (root and humanoid) or humanoid.Health <= 0 or stamina <= 0 then
-		return
+local function tryGrab(hand: Hand): boolean
+	if not (root and humanoid) or humanoid.Health <= 0 or stamina <= 0 or os.clock() < exhaustedUntil then
+		return false
 	end
-	local result = aimRaycast()
+	local result = aimCast()
 	if not result then
-		return
+		return false
 	end
 	local part = result.Instance :: BasePart
-	if not canGrip(part) then
-		return
-	end
 	local origin = camera.CFrame.Position
+	local rootPart = root :: BasePart
 	hand.held = true
 	hand.part = part
+	hand.attach = 0
+	hand.grabCamY = origin.Y
 	hand.localPoint = part.CFrame:PointToObjectSpace(result.Position)
 	hand.localNormal = part.CFrame:VectorToObjectSpace(result.Normal)
 	hand.distance = math.max((result.Position - origin).Magnitude, Config.MinGripDistance)
 	setClimbing(true)
 	play(sounds.grab)
+	puff(result.Position, result.Normal, 5)
+
 	local now = os.clock()
-	makeNoise(if now - lastGrabAt < RUSH_WINDOW then NOISE.GrabRushed else NOISE.GrabCalm)
+	local fall = -rootPart.AssemblyLinearVelocity.Y
+	if fall > Config.CatchFallSpeed then
+		-- agarrar no meio da queda: tranco no braço
+		stamina = math.max(0, stamina - (fall - Config.CatchFallSpeed) * Config.CatchStaminaPerSpeed)
+		impact((fall - Config.CatchFallSpeed) / 60 + 0.2)
+		makeNoise(NOISE.GrabRushed)
+		puff(result.Position, result.Normal, 10)
+	else
+		makeNoise(if now - lastGrabAt < RUSH_WINDOW then NOISE.GrabRushed else NOISE.GrabCalm)
+	end
 	lastGrabAt = now
 	if part:GetAttribute("Crumble") then
 		gripRemote:FireServer(part)
 		play(sounds.crumble)
 	end
+	return true
 end
 
-local function launch()
-	if not root or heldCount() == 0 or stamina < Config.LaunchStaminaCost then
+function launch(charge: number)
+	if not root then
 		return
 	end
 	local now = os.clock()
-	if now - lastLaunch < Config.LaunchCooldown then
+	local fromWall = heldCount() > 0 or now - lastReleaseAt <= Config.LaunchGrace
+	local cost = Config.LaunchMinStamina + (Config.LaunchMaxStamina - Config.LaunchMinStamina) * charge
+	if not fromWall or now - lastLaunch < Config.LaunchCooldown or stamina < cost then
 		return
 	end
 	lastLaunch = now
-	stamina -= Config.LaunchStaminaCost
+	stamina -= cost
+	charging = false
+	for _, h in hands do
+		local part = h.part
+		if part then
+			puff(part.CFrame:PointToWorldSpace(h.localPoint), camera.CFrame.LookVector * -1, 6)
+		end
+	end
 	releaseAll(true)
+	for _, h in hands do
+		h.want = false -- precisa clicar de novo para agarrar (senão a mão pegaria a mesma parede)
+	end
+	local speed = Config.LaunchMinSpeed + (Config.LaunchMaxSpeed - Config.LaunchMinSpeed) * charge
 	local dir = camera.CFrame.LookVector
-	root.AssemblyLinearVelocity = (dir + Vector3.new(0, Config.LaunchUpBias, 0)).Unit * Config.LaunchSpeed
+	;(root :: BasePart).AssemblyLinearVelocity = (dir + Vector3.new(0, Config.LaunchUpBias, 0)).Unit * speed
+	player:SetAttribute("LaunchPower", charge)
 	player:SetAttribute("LaunchedAt", now)
 	play(sounds.launch)
 	makeNoise(NOISE.Launch)
 end
 
+-- Subir no patamar: mão no topo de uma superfície larga e a cabeça já acima da borda
+local function mantleDirection(h: Hand, part: BasePart, gripWorld: Vector3, look: Vector3): Vector3?
+	if not root or part.CFrame.UpVector.Y < 0.9 then
+		return nil
+	end
+	if part.Size.X < Config.MantleMinSize or part.Size.Z < Config.MantleMinSize then
+		return nil -- agarras pequenas não contam
+	end
+	if h.localPoint.Y < part.Size.Y / 2 - Config.MantleEdge then
+		return nil
+	end
+	local edgeY = part.Position.Y + part.Size.Y / 2
+	if h.grabCamY > edgeY + Config.MantleClearance or camera.CFrame.Position.Y < edgeY + Config.MantleClearance then
+		return nil
+	end
+	local rootPos = (root :: BasePart).Position
+	local flat = Vector3.new(gripWorld.X - rootPos.X, 0, gripWorld.Z - rootPos.Z)
+	if flat.Magnitude < 0.2 then
+		flat = Vector3.new(look.X, 0, look.Z)
+	end
+	return if flat.Magnitude > 0.01 then flat.Unit else nil
+end
+
+local function mantle(dir: Vector3)
+	releaseAll(true)
+	for _, h in hands do
+		h.want = false
+	end
+	if root then
+		root.AssemblyLinearVelocity = dir * Config.MantleForwardSpeed + Vector3.yAxis * Config.MantleUpSpeed
+	end
+	player:SetAttribute("MantledAt", os.clock())
+	makeNoise(NOISE.GrabCalm)
+end
+
 local function onCharacter(char: Model)
 	releaseAll(true)
+	charging = false
 	player.CameraMode = Enum.CameraMode.LockFirstPerson
 	humanoid = char:WaitForChild("Humanoid") :: Humanoid
 	root = char:WaitForChild("HumanoidRootPart") :: BasePart
@@ -242,8 +380,9 @@ local function onCharacter(char: Model)
 	local ap = Instance.new("AlignPosition")
 	ap.Mode = Enum.PositionAlignmentMode.OneAttachment
 	ap.Attachment0 = att
-	ap.Responsiveness = Config.PullResponsiveness
+	ap.Responsiveness = Config.TwoHandResponsiveness
 	ap.MaxForce = Config.PullMaxForce
+	ap.MaxVelocity = Config.PullMaxSpeed
 	ap.Enabled = false
 	ap.Parent = root
 	align = ap
@@ -257,15 +396,18 @@ local function onCharacter(char: Model)
 	orient = ao
 
 	stamina = Config.StaminaMax
+	exhaustedUntil = 0
 	local hum = humanoid :: Humanoid
 	hum.Died:Connect(function()
 		releaseAll(true)
+		charging = false
 	end)
 end
 
 -- Ataque de inimigo (decidido pelo servidor; aplicado aqui porque o cliente controla o próprio corpo)
 enemyHit.OnClientEvent:Connect(function(_kind: string, staminaLoss: number, releaseHands: number, from: Vector3, push: number)
 	stamina = math.max(0, stamina - staminaLoss)
+	charging = false
 	-- solta mãos aleatórias entre as que estão presas
 	local held = {}
 	for _, h in hands do
@@ -276,6 +418,7 @@ enemyHit.OnClientEvent:Connect(function(_kind: string, staminaLoss: number, rele
 	for _ = 1, math.min(releaseHands, #held) do
 		local h = table.remove(held, math.random(1, #held)) :: Hand
 		release(h, true)
+		h.want = false -- precisa apertar de novo
 	end
 	if push > 0 and root then
 		local away = root.Position - from
@@ -301,26 +444,36 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	end
 	for _, h in hands do
 		if input.UserInputType == h.inputType then
+			h.want = true
 			tryGrab(h)
 		end
 	end
 	if input.KeyCode == Enum.KeyCode.Space then
-		launch()
+		if heldCount() > 0 then
+			charging = true
+			chargeStart = os.clock()
+		else
+			launch(0) -- logo depois de soltar: impulso rápido (perdão de tempo)
+		end
 	end
 end)
 
 UserInputService.InputEnded:Connect(function(input)
 	for _, h in hands do
 		if input.UserInputType == h.inputType then
+			h.want = false
 			release(h)
 		end
+	end
+	if input.KeyCode == Enum.KeyCode.Space and charging then
+		charging = false
+		launch(math.clamp((os.clock() - chargeStart) / Config.LaunchChargeTime, 0, 1))
 	end
 end)
 
 -- Loop --------------------------------------------------------------------------------------------
 local lastGripTarget = false
 
--- curl alvo: fechada segurando, aberta quando a mira está numa agarra ("pronta"), relaxada no resto
 local function updateHandVisual(h: Hand, target: CFrame, curlTarget: number, dt: number)
 	local alpha = 1 - math.exp(-Config.HandLerpSpeed * dt)
 	h.visualCF = h.visualCF:Lerp(target, alpha)
@@ -333,56 +486,110 @@ RunService.RenderStepped:Connect(function(dt)
 	local look = camCF.LookVector
 	local alive = humanoid ~= nil and (humanoid :: Humanoid).Health > 0
 	local staminaFrac = stamina / Config.StaminaMax
+	local velocity = if root then root.AssemblyLinearVelocity else Vector3.zero
+	local tiredK = if staminaFrac < Config.StaminaLowThreshold then 1 - staminaFrac / Config.StaminaLowThreshold else 0
+	local slipK = if staminaFrac < Config.SlipThreshold then 1 - staminaFrac / Config.SlipThreshold else 0
+
+	-- botão segurado com a mão solta: continua tentando (pega a agarra que passar pela mira)
+	if alive then
+		for _, h in hands do
+			if h.want and not h.held then
+				tryGrab(h)
+			end
+		end
+	end
 
 	-- Mãos presas: a câmera precisa ficar onde a mão "alcança" o ponto agarrado.
 	-- Olhar para baixo => câmera sobe => o corpo é puxado para cima.
 	local targetSum = Vector3.zero
+	local weight = 0
 	local count = 0
+	local gripSide = 0
+	local slipping = false
+	local mantleDir: Vector3? = nil
 	for _, h in hands do
 		local part = h.part
 		if h.held and part then
 			if not part:IsDescendantOf(workspace) or part:GetAttribute("Crumbled") then
 				release(h)
-			else
-				local gripWorld = part.CFrame:PointToWorldSpace(h.localPoint)
-				local normal = part.CFrame:VectorToWorldSpace(h.localNormal)
-				targetSum += (gripWorld - look * h.distance) - headOffset
-				count += 1
-				-- palma encostada na superfície, dedos para "dentro" dela
-				local up = if math.abs(normal.Y) > 0.9 then look else Vector3.yAxis
-				local palmCF = CFrame.lookAt(gripWorld + normal * 0.12, gripWorld + normal * 0.12 + up, normal)
-				updateHandVisual(h, palmCF, 0.85, dt)
+				continue
 			end
+			-- stamina no fim: a mão escorrega pela superfície até soltar
+			if slipK > 0 then
+				h.localPoint += part.CFrame:VectorToObjectSpace(Vector3.new(0, -Config.SlipSpeed * slipK * dt, 0))
+				local half = part.Size / 2 + Vector3.one * 0.25
+				local lp = h.localPoint
+				if math.abs(lp.X) > half.X or math.abs(lp.Y) > half.Y or math.abs(lp.Z) > half.Z then
+					release(h)
+					play(sounds.slip)
+					continue
+				end
+				slipping = true
+			end
+			local gripWorld = part.CFrame:PointToWorldSpace(h.localPoint)
+			local normal = part.CFrame:VectorToWorldSpace(h.localNormal)
+			h.attach = math.min(1, h.attach + dt / Config.ReachTime)
+			targetSum += ((gripWorld - look * h.distance) - headOffset) * h.attach
+			weight += h.attach
+			count += 1
+			gripSide += h.side
+			mantleDir = mantleDir or mantleDirection(h, part, gripWorld, look)
+
+			-- palma encostada na superfície, dedos para "dentro" dela; treme e afrouxa quando cansado
+			local up = if math.abs(normal.Y) > 0.9 then look else Vector3.yAxis
+			local shakeV = (Vector3.new(math.random(), math.random(), math.random()) - Vector3.one * 0.5) * 0.05 * tiredK
+			local palmPos = gripWorld + normal * 0.12 + shakeV
+			updateHandVisual(h, CFrame.lookAt(palmPos, palmPos + up, normal), 0.85 - slipK * 0.35, dt)
 		end
 		if not h.held then
-			-- mão solta: à frente da câmera, balançando de leve; treme quando cansado
+			-- mão solta: à frente da câmera; sobe e abre caindo; estica quando o botão está apertado
 			idleTime += dt / #hands
+			local fallK = math.clamp(-velocity.Y / 60, 0, 1)
 			local sway = math.sin(idleTime * 2 + h.side) * 0.03
-			local tremor = if staminaFrac < Config.StaminaLowThreshold
-				then (math.random() - 0.5) * 0.04 * (1 - staminaFrac / Config.StaminaLowThreshold)
-				else 0
+			local tremor = (math.random() - 0.5) * 0.04 * tiredK
+			local reach = if h.want then 0.5 else 0
 			local rest = camCF
-				* CFrame.new(h.side * 0.75, -0.75 + sway + tremor, -1.6)
-				* CFrame.Angles(math.rad(55), 0, h.side * math.rad(-15))
-			updateHandVisual(h, rest, if lastGripTarget then 0.05 else 0.4, dt)
+				* CFrame.new(h.side * (0.75 + 0.2 * fallK), -0.75 + 0.55 * fallK + sway + tremor, -1.6 - reach)
+				* CFrame.Angles(math.rad(55 - 35 * fallK - reach * 40), 0, h.side * math.rad(-15 - 10 * fallK))
+			local curl = if h.want or lastGripTarget then 0.05 else 0.4
+			updateHandVisual(h, rest, curl, dt)
 		end
 		h.rig:setVisible(alive)
 	end
 
-	if count > 0 and align and orient then
-		align.Position = targetSum / count
+	if mantleDir then
+		mantle(mantleDir)
+		count, weight, gripSide = 0, 0, 0
+	end
+
+	if count > 0 and align and orient and root then
+		local avg = if weight > 0 then targetSum / weight else root.Position
+		local target = root.Position:Lerp(avg, weight / count)
+		if count == 1 then
+			target -= Vector3.new(0, Config.OneHandSag, 0)
+		end
+		align.Position = target
+		align.Responsiveness = if count >= 2 then Config.TwoHandResponsiveness else Config.OneHandResponsiveness
 		local yaw = math.atan2(-look.X, -look.Z)
 		orient.CFrame = CFrame.Angles(0, yaw, 0)
 	end
 
 	-- Stamina
+	local resting = false
 	if count > 0 then
 		local mult = if count >= 2 then Config.StaminaDrainTwoHandsMultiplier else 1
+		if count >= 2 and velocity.Magnitude < Config.RestSpeed and not charging then
+			mult *= Config.RestDrainMultiplier
+			resting = true
+		end
 		stamina -= Config.StaminaDrainPerHand * count * mult * dt
 		groundedTime = 0
 		if stamina <= 0 then
 			stamina = 0
+			exhaustedUntil = os.clock() + Config.ExhaustedLockout
+			charging = false
 			releaseAll()
+			play(sounds.slip)
 		end
 	elseif humanoid and humanoid.FloorMaterial ~= Enum.Material.Air then
 		groundedTime += dt
@@ -403,23 +610,33 @@ RunService.RenderStepped:Connect(function(dt)
 
 	-- mira: mostra se dá para agarrar o que está à frente
 	local gripTarget = false
-	if alive then
-		local result = aimRaycast()
-		gripTarget = result ~= nil and canGrip(result.Instance :: BasePart)
+	if alive and os.clock() >= exhaustedUntil then
+		gripTarget = aimCast() ~= nil
 	end
 
+	local charge = if charging then math.clamp((os.clock() - chargeStart) / Config.LaunchChargeTime, 0, 1) else 0
 	player:SetAttribute("Stamina", staminaFrac)
 	player:SetAttribute("HandsHeld", count)
 	player:SetAttribute("GripTarget", gripTarget)
+	player:SetAttribute("LaunchCharge", charge)
+	player:SetAttribute("GripSide", gripSide)
+	player:SetAttribute("Resting", resting)
+	player:SetAttribute("Slipping", slipping)
 	lastGripTarget = gripTarget
 
-	-- queda forte num apoio faz barulho
+	-- queda: velocidade terminal, tranco e barulho ao aterrissar
 	if root and humanoid then
 		local airborne = humanoid.FloorMaterial == Enum.Material.Air
+		if airborne and count == 0 and velocity.Y < -Config.TerminalFallSpeed then
+			root.AssemblyLinearVelocity = Vector3.new(velocity.X, -Config.TerminalFallSpeed, velocity.Z)
+		end
 		if airborne then
-			fallSpeed = math.min(fallSpeed, root.AssemblyLinearVelocity.Y)
-		elseif wasAirborne and fallSpeed < -35 then
+			fallSpeed = math.min(fallSpeed, velocity.Y)
+		elseif wasAirborne and fallSpeed < -Config.ImpactMinSpeed then
 			makeNoise(NOISE.Land)
+			impact((-fallSpeed - Config.ImpactMinSpeed) / 70 + 0.25)
+			play(sounds.land)
+			puff(root.Position - Vector3.new(0, 2.8, 0), Vector3.yAxis, 12)
 		end
 		if not airborne then
 			fallSpeed = 0

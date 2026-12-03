@@ -7,6 +7,7 @@
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -143,6 +144,35 @@ dust.LightEmission = 0.2
 dust.RotSpeed = NumberRange.new(-30, 30)
 dust.Parent = dustAnchor
 
+-- Vento de velocidade: partículas paradas no mundo, nascendo À FRENTE do movimento; a câmera passa por
+-- elas e viram riscos. Só aparece em quedas/arremessos rápidos.
+local windAnchor = Instance.new("Part")
+windAnchor.Name = "WindAnchor"
+windAnchor.Size = Vector3.new(14, 14, 6)
+windAnchor.Transparency = 1
+windAnchor.Anchored = true
+windAnchor.CanCollide = false
+windAnchor.CanQuery = false
+windAnchor.CanTouch = false
+windAnchor.Parent = camera
+local wind = Instance.new("ParticleEmitter")
+wind.Shape = Enum.ParticleEmitterShape.Box
+wind.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+wind.Rate = 0
+wind.Lifetime = NumberRange.new(0.35, 0.6)
+wind.Speed = NumberRange.new(0, 0)
+wind.Size = NumberSequence.new(0.05)
+wind.Squash = NumberSequence.new(-2.5) -- esticadas
+wind.Transparency = NumberSequence.new({
+	NumberSequenceKeypoint.new(0, 1),
+	NumberSequenceKeypoint.new(0.3, 0.75),
+	NumberSequenceKeypoint.new(1, 1),
+})
+wind.LightInfluence = 0.6
+wind.LightEmission = 0.3
+wind.Color = ColorSequence.new(Color3.fromRGB(200, 195, 185))
+wind.Parent = windAnchor
+
 -- Breu: tentáculos e névoa (só visual, local) -------------------------------------------------------
 local breuFolder = Instance.new("Folder")
 breuFolder.Name = "BreuVisual"
@@ -241,6 +271,18 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 
 	dustAnchor.CFrame = CFrame.new(camPos)
+
+	local character = Players.LocalPlayer.Character
+	local rootPart = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local vel = if rootPart then rootPart.AssemblyLinearVelocity else Vector3.zero
+	local speed = vel.Magnitude
+	if speed > 40 then
+		local dir = vel / speed
+		windAnchor.CFrame = CFrame.lookAt(camPos + dir * 9, camPos + dir * 20)
+		wind.Rate = math.clamp((speed - 40) / 60, 0, 1) * 160
+	else
+		wind.Rate = 0
+	end
 
 	-- Breu: segue a altura publicada pelo servidor, suavizada
 	local threatY = workspace:GetAttribute("ThreatY") :: number?

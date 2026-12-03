@@ -62,6 +62,21 @@ crossRing.Color = PALE
 crossRing.Thickness = 1.5
 crossRing.Transparency = 1
 crossRing.Parent = crosshair
+-- anel de carga do impulso (cresce enquanto o Espaço está segurado)
+local chargeRing = Instance.new("Frame")
+chargeRing.AnchorPoint = Vector2.new(0.5, 0.5)
+chargeRing.Position = UDim2.fromScale(0.5, 0.5)
+chargeRing.Size = UDim2.fromOffset(40, 40)
+chargeRing.BackgroundTransparency = 1
+chargeRing.Parent = gui
+local chargeCorner = Instance.new("UICorner")
+chargeCorner.CornerRadius = UDim.new(1, 0)
+chargeCorner.Parent = chargeRing
+local chargeStroke = Instance.new("UIStroke")
+chargeStroke.Color = PALE
+chargeStroke.Thickness = 2
+chargeStroke.Transparency = 1
+chargeStroke.Parent = chargeRing
 
 -- Stamina -------------------------------------------------------------------------------------
 local barBack = Instance.new("Frame")
@@ -340,12 +355,26 @@ RunService.RenderStepped:Connect(function(dt)
 	crosshair.Visible = playing
 	crossRing.Transparency = if onTarget then 0 else 1
 	crosshair.Size = if onTarget then UDim2.fromOffset(8, 8) else UDim2.fromOffset(4, 4)
+	local charge = (player:GetAttribute("LaunchCharge") :: number?) or 0
+	local ringSize = 40 - charge * 26
+	chargeRing.Size = UDim2.fromOffset(ringSize, ringSize)
+	chargeStroke.Transparency = if playing and charge > 0 then 0.6 - charge * 0.5 else 1
+	chargeStroke.Color = if charge >= 1 then Color3.fromRGB(255, 200, 120) else PALE
+	-- mão escorregando: a mira treme
+	if player:GetAttribute("Slipping") then
+		crosshair.Position = UDim2.new(0.5, math.random(-2, 2), 0.5, math.random(-2, 2))
+	else
+		crosshair.Position = UDim2.fromScale(0.5, 0.5)
+	end
 
 	-- stamina
 	local stamina = (player:GetAttribute("Stamina") :: number?) or 1
 	barBack.Visible = playing
 	barFill.Size = UDim2.fromScale(stamina, 1)
-	barFill.BackgroundColor3 = if stamina < 0.3 then DANGER else PALE
+	barFill.BackgroundColor3 = if stamina < 0.3
+		then DANGER
+		elseif player:GetAttribute("Resting") then Color3.fromRGB(170, 200, 170) -- descansando
+		else PALE
 	barBack.BackgroundTransparency = if stamina >= 1 then 0.8 else 0.3
 
 	-- vinheta: base + cansaço + Breu perto

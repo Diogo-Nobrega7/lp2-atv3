@@ -216,6 +216,8 @@ end
 
 -- Loop --------------------------------------------------------------------------------------------
 local lastLaunchSeen = 0
+local speedFov = 0
+local chargeFov = 0
 local gradeTint = Color3.new(1, 1, 1)
 
 -- roda depois do script de câmera padrão, para o tremor não ser sobrescrito
@@ -281,10 +283,18 @@ RunService:BindToRenderStep("ClimbEffects", Enum.RenderPriority.Camera.Value + 1
 	local launchedAt = (player:GetAttribute("LaunchedAt") :: number?) or 0
 	if launchedAt ~= lastLaunchSeen then
 		lastLaunchSeen = launchedAt
-		fovKick = math.max(fovKick, 10)
+		local power = (player:GetAttribute("LaunchPower") :: number?) or 0
+		fovKick = math.max(fovKick, 6 + power * 8)
 	end
 	fovKick = damp(fovKick, 0, 4, dt)
-	camera.FieldOfView = BASE_FOV + fovKick + danger * 6
+	-- velocidade abre o FOV (queda e arremesso parecem rápidos); carregar o impulso fecha (foco)
+	local character = player.Character
+	local rootPart = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local speed = if rootPart then rootPart.AssemblyLinearVelocity.Magnitude else 0
+	speedFov = damp(speedFov, math.clamp((speed - 30) / 70, 0, 1) * 9, 5, dt)
+	local charge = (player:GetAttribute("LaunchCharge") :: number?) or 0
+	chargeFov = damp(chargeFov, -charge * 7, 10, dt)
+	camera.FieldOfView = BASE_FOV + fovKick + speedFov + chargeFov + danger * 6
 
 	-- lanterna de capacete: segue a câmera com atraso leve; falha quando o Breu está perto ou no susto
 	headlamp.CFrame = headlamp.CFrame:Lerp(camCF * CFrame.new(0, 0.3, 0), 1 - math.exp(-18 * dt))

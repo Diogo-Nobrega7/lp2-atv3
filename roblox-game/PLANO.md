@@ -75,8 +75,16 @@ roblox-game/
 ### Como o controle de mãos funciona
 - Raycast da câmera até `Reach` studs; se acertar uma peça agarrável, a mão "prende" naquele ponto (no espaço local da peça, para funcionar com peças que se movem).
 - Com mão presa, o corpo é movido por `AlignPosition` para que a câmera fique à distância de agarre do ponto, na direção em que você olha. Resultado: **olhar para baixo puxa o corpo para cima**; duas mãos = média das duas.
-- `Espaço` segurando = impulso na direção da câmera (custa stamina).
-- Stamina: drena por mão presa (menos com as duas), regenera em chão firme (vigas, patamares).
+- A mão leva `ReachTime` (~0,09 s) para chegar ao ponto; o puxão entra junto, sem tranco seco.
+- **Segurar o botão** com a mão solta = tenta agarrar a cada quadro: pega a agarra que passar pela mira no meio da queda (custa stamina extra conforme a velocidade: o "tranco").
+- Mira com perdão: se o raio central errar, uma esfera fina (`GrabAssistRadius`) tenta de novo.
+- **Uma mão** = mola mais solta e o corpo pende (balança); **duas mãos** = firme.
+- **Soltar subindo** preserva o embalo (`ReleaseFling`): dá para encadear agarras num movimento contínuo.
+- **Subir no patamar**: mão no topo de uma superfície larga + cabeça acima da borda = o corpo sobe e passa por cima.
+- `Espaço` segurando a parede = impulso na direção da câmera. **Segure para carregar** (toque = pulo curto, carregado = longo). Soltar as mãos carregando também pula. Logo depois de soltar ainda dá para impulsionar (`LaunchGrace`).
+- Stamina: drena por mão presa (menos com as duas; bem menos com as duas e o corpo parado = **descanso**), regenera em chão firme. Perto de zero a mão **escorrega** pela superfície; em zero solta e fica `ExhaustedLockout` sem conseguir agarrar.
+- Queda: velocidade terminal, tranco de câmera, poeira e barulho ao aterrissar.
+- Câmera (`CameraFeel`): inclina para a mão que segura e para o lado do movimento, afunda no tranco, balança nos passos, respira pesado no cansaço. FOV abre com velocidade e fecha ao carregar o impulso.
 
 ## 4. Fases
 **Fase 0: setup (você, no PC)**: passos da seção 2.

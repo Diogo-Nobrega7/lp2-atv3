@@ -14,9 +14,9 @@ Comandos (rodar dentro de `roblox-game/`):
 Mapa dos sistemas:
 - `src/shared/`: `ClimbConfig` (feel da escalada), `GameConfig` (rodada/Breu), `AIConfig` (inimigos/Diretor), `Zones` (dados das 5 zonas), `WallSpace` (coordenadas (u, y) nas paredes), `Remotes`
 - `src/server/`: `Main.server` (loop de rodadas, morte, checkpoints), `LevelGenerator` (poço por seed), `Decor` (cenário por zona, superfície, patamares), `Threat` (o Breu), `Hazards` (agarras que quebram, canos), `Progress` (leaderstats + DataStore), `AI/` (`AIManager`, `Senses`, `Director`, `Pendurado`, `Rastejante`, `AIUtil`)
-- `src/client/`: `ClimbController` (mãos), `HandRig` (modelo das mãos), `HUD` (UI + espectador), `Effects` (clima, pós-processamento, lanterna, reação a inimigos e à Maré), `Ambience` (luzes piscando, peças girando, poeira, névoa do Breu)
+- `src/client/`: `ClimbController` (mãos), `HandRig` (modelo das mãos), `CameraFeel` (inclinação, tranco, passos, respiração), `HUD` (UI + espectador), `Effects` (clima, pós-processamento, lanterna, reação a inimigos e à Maré), `Ambience` (luzes piscando, peças girando, poeira, vento de velocidade, névoa do Breu)
 
-Comunicação entre scripts do cliente: atributos locais no `LocalPlayer` (`Stamina`, `HandsHeld`, `LaunchedAt`, `GripTarget`).
+Comunicação entre scripts do cliente: atributos locais no `LocalPlayer` (`Stamina`, `HandsHeld`, `LaunchedAt`, `LaunchPower`, `LaunchCharge`, `GripTarget`, `GripSide`, `Resting`, `Slipping`, `ImpactAt`/`ImpactStrength`, `MantledAt`).
 Inimigos publicam `State` (e `Stare` no Pendurado) como atributos do próprio modelo.
 Estado global: atributos no `workspace` (`RoundState`, `ThreatY`, `ThreatActive`, `ThreatSurging`, `TopY`, `DirectorPhase`, `DebugAI`) e no `Player` (`Alive`, `Lives`, `Finished`, `Checkpoint`).
 
