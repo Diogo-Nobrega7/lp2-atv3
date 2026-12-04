@@ -10,6 +10,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local Typewriter = require(script.Parent:WaitForChild("Typewriter"))
 local Story = require(Shared:WaitForChild("Story"))
 
 local player = Players.LocalPlayer
@@ -141,18 +142,10 @@ local function open(id: number, isNew: boolean, count: number)
 		Rotation = -1.5,
 	}):Play()
 	-- datilografa o corpo
-	text.Text = ""
 	task.spawn(function()
-		local body = info.body
-		local len = utf8.len(body) or #body
-		for c = 1, len do
-			if openToken ~= my then
-				return
-			end
-			local offset = utf8.offset(body, c + 1)
-			text.Text = string.sub(body, 1, (offset or (#body + 1)) - 1)
-			task.wait(0.012)
-		end
+		Typewriter.play(text, info.body, 0.012, function()
+			return openToken == my
+		end)
 	end)
 	-- fecha sozinha depois de um tempo proporcional ao texto
 	task.delay(math.clamp(#info.body * 0.06, 8, 18), function()

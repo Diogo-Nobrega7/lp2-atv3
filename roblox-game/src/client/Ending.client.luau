@@ -8,6 +8,7 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Story = require(Shared:WaitForChild("Story"))
+local Typewriter = require(script.Parent:WaitForChild("Typewriter"))
 
 local player = Players.LocalPlayer
 
@@ -67,16 +68,9 @@ end
 
 local function typeLine(text: string, my: number)
 	line.TextTransparency = 0
-	line.Text = ""
-	local len = utf8.len(text) or #text
-	for c = 1, len do
-		if token ~= my then
-			return
-		end
-		local offset = utf8.offset(text, c + 1)
-		line.Text = string.sub(text, 1, (offset or (#text + 1)) - 1)
-		task.wait(0.03)
-	end
+	Typewriter.play(line, text, 0.03, function()
+		return token == my
+	end)
 end
 
 local function playLines(lines: { string }, my: number, hold: number)

@@ -14,6 +14,7 @@ local SoundService = game:GetService("SoundService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
+local Typewriter = require(script.Parent:WaitForChild("Typewriter"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Story = require(Shared:WaitForChild("Story"))
 local Zones = require(Shared:WaitForChild("Zones"))
@@ -103,6 +104,22 @@ local function setVisible(alpha: number)
 	dot.BackgroundTransparency = 1 - alpha
 end
 
+-- Estilo do Eco: caixa tremendo e cor esverdeada, desafinada
+local BOX_POS = box.Position
+local ecoActive = false
+local function ecoStyle(on: boolean)
+	ecoActive = on
+	body.TextColor3 = if on then Color3.fromRGB(190, 215, 185) else Color3.fromRGB(230, 222, 200)
+	if not on then
+		box.Position = BOX_POS
+	end
+end
+RunService.Heartbeat:Connect(function()
+	if ecoActive then
+		box.Position = BOX_POS + UDim2.fromOffset(math.random(-2, 2), math.random(-1, 1))
+	end
+end)
+
 -- Fila de falas ------------------------------------------------------------------------------------
 type Line = { text: string, eco: boolean, priority: number }
 local queue: { Line } = {}
@@ -110,52 +127,36 @@ local playing = false
 local silencedUntil = 0
 local roundToken = 0
 
-local GLITCH = "▓▒░#%&"
-local function glitch(text: string): string
-	-- troca algumas letras por chiado (o Eco "não sintoniza direito")
-	local out = {}
-	for _, code in utf8.codes(text) do
-		local ch = utf8.char(code)
-		if ch ~= " " and math.random() < 0.06 then
-			local k = math.random(1, #GLITCH)
-			ch = string.sub(GLITCH, k, k)
-		end
-		table.insert(out, ch)
-	end
-	return table.concat(out)
-end
 
 local function playLine(line: Line)
 	playing = true
 	local myToken = roundToken
-	local text = if line.eco then glitch(line.text) else line.text
+	-- O Eco não "sintoniza direito": a caixa treme e a cor desafina (o texto em si fica intacto para poder
+	-- ser traduzido; a pista para o jogador continua sendo a falta do "Câmbio.")
+	local text = line.text
+	ecoStyle(line.eco)
 	if staticSound then
 		staticSound.PlaybackSpeed = if line.eco then 0.8 else 1
 		staticSound:Play()
 	end
-	body.Text = ""
+	body.MaxVisibleGraphemes = 0
+	body.Text = text
 	for a = 0, 1, 0.2 do
 		setVisible(a)
 		task.wait(0.03)
 	end
 	setVisible(1)
 	-- máquina de escrever
-	local len = utf8.len(text) or #text
-	for c = 1, len do
-		if roundToken ~= myToken then
-			break
-		end
-		local offset = utf8.offset(text, c + 1)
-		body.Text = string.sub(text, 1, (offset or (#text + 1)) - 1)
-		task.wait(if line.eco then 0.045 else 0.03)
-	end
-	body.Text = text
+	local len = Typewriter.play(body, text, if line.eco then 0.045 else 0.03, function()
+		return roundToken == myToken
+	end)
 	task.wait(math.clamp(len * 0.045, 2.5, 6))
 	for a = 1, 0, -0.1 do
 		setVisible(a)
 		task.wait(0.03)
 	end
 	setVisible(0)
+	ecoStyle(false)
 	task.wait(0.4)
 	playing = false
 end

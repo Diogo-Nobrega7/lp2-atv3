@@ -10,6 +10,7 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
+local Typewriter = require(script.Parent:WaitForChild("Typewriter"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Zones = require(Shared:WaitForChild("Zones"))
 
@@ -268,12 +269,11 @@ local function playIntro()
 	task.spawn(function()
 		-- máquina de escrever
 		for i, line in (if short then {} else INTRO_TEXT) :: { string } do
-			for c = 1, utf8.len(line) or #line do
-				if introToken ~= my then
-					return
-				end
-				introLines[i].Text = string.sub(line, 1, (utf8.offset(line, c + 1) or (#line + 1)) - 1)
-				task.wait(0.035)
+			Typewriter.play(introLines[i], line, 0.035, function()
+				return introToken == my
+			end)
+			if introToken ~= my then
+				return
 			end
 			task.wait(0.35)
 		end
