@@ -206,6 +206,9 @@ Caixa de rádio no canto da tela, texto datilografado, fila com prioridade. Cada
 - Eventos de zona disparam pelo jogador mais alto e acontecem para todos.
 - Pendurados: em co-op, um vigia enquanto o outro sobe.
 - Escolha final da tampa: de quem sai primeiro (pode trancar os outros lá embaixo).
+- **Ninguém fica de fora:** quem entra no meio nasce no patamar seguro mais alto do time; quem morreu de vez é **resgatado** quando alguém chega ao próximo patamar; enquanto espera, há a **parede de treino**.
+- **Gritar** (G) mostra onde você está para todos, mas os Rastejantes ouvem. **Dar a mão** (Q) põe uma mão agarrável abaixo de você.
+- **Descida do dia:** o poço é o mesmo para todo mundo no dia; o tempo de saída entra no placar do dia.
 
 ---
 

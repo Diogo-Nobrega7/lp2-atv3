@@ -64,7 +64,7 @@ O controle de escalada usa 0.85 segurando, 0.05 mirando numa agarra e 0.4 relaxa
 
 ## Sons pendentes
 IDs vazios em `ClimbConfig.Sounds`, em `SOUND_IDS` no `Effects.client` e em `STATIC_ID` no `Radio.client` (chiado do rádio). Use áudio próprio ou da biblioteca do Roblox com licença livre.
-Faltam: agarrar/soltar, impacto, respiração (normal e cansada), madeira estalando, vapor, zumbido de lâmpada, rádio da Celina, ronco do Breu, grito do Pendurado, estalos do Rastejante, ambiente de cada zona, água caindo, corrente rangendo, cabo vibrando, motor do elevador, estrondo da cabine, sirene e zumbido do holofote do Capataz, asas de mariposa, três batidas no cano, fita rodando na torre, tampa de metal fechando.
+Faltam: agarrar/soltar, impacto, respiração (normal e cansada), madeira estalando, vapor, zumbido de lâmpada, rádio da Celina, ronco do Breu, grito do Pendurado, estalos do Rastejante, ambiente de cada zona, água caindo, corrente rangendo, cabo vibrando, motor do elevador, estrondo da cabine, sirene e zumbido do holofote do Capataz, asas de mariposa, três batidas no cano, fita rodando na torre, tampa de metal fechando, grito do jogador (`SHOUT_SOUND_ID` no `CoOp.client`).
 
 ## Para modelar à mão depois
 Broca, andaime, beliche, hélice, barraco, cabine do elevador, cabine de rádio, mãos (malha com rig) e os inimigos (malha + animação de verdade).

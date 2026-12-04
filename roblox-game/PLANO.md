@@ -124,10 +124,21 @@ roblox-game/
 - [ ] Sons (IDs vazios em `ClimbConfig.Sounds` e `SOUND_IDS` do `Effects`)
 - [ ] Trocar props procedurais por modelos feitos à mão (`ServerStorage/Props/<nome>`)
 
+**Fase 3.5: crescer no Roblox** (ver `VIRAL.md`)
+- [x] Primeiro minuto: entrar no meio da rodada junto do time, resgate em patamar, parede de treino, dicas para novatos
+- [x] Celular (botões na tela) e controle
+- [x] Co-op: gritar, dar a mão, nomes dos amigos, convidar
+- [x] Retenção: descida do dia + placar, sequência de noites, 15 conquistas (insígnias), 12 luvas, relatório de turno
+- [x] Clipes: câmera da queda, "por um fio"
+- [x] Texto pronto para a tradução automática do Roblox
+- [ ] Criar as insígnias no Creator Hub e colar os IDs em `Conquistas.luau`
+- [ ] Ligar tradução automática e chat de voz nas configurações do jogo
+- [ ] Ícone, thumbnails e descrição (roteiro em `VIRAL.md`)
+
 **Fase 4: polimento e publicação**
 - [x] Correntes e cabine animadas no cliente (movimento determinístico pelo relógio do servidor, `Motion.luau`)
 - [ ] Agarras móveis da Usina no mesmo esquema
-- [ ] Suporte a celular/controle (decidir o esquema de input)
+- [x] Suporte a celular/controle
 - [ ] Anti-exploit básico (altura/velocidade impossíveis)
 - [ ] Ícone, thumbnails, descrição, questionário de maturidade (terror → provavelmente 13+)
 - [ ] Teste com amigos e lançamento
