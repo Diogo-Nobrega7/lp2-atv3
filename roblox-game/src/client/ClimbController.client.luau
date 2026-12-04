@@ -110,6 +110,17 @@ local hands: { Hand } = {
 	makeHand("Right", Enum.UserInputType.MouseButton2, 1),
 }
 
+-- Luva escolhida (atributo "Luva", vindo do perfil salvo)
+local Conquistas = require(Shared:WaitForChild("Conquistas"))
+local function applyLuva()
+	local luva = Conquistas.luva(player:GetAttribute("Luva") :: string?)
+	for _, h in hands do
+		h.rig:setStyle(luva.sleeve, luva.stripe, luva.glove)
+	end
+end
+player:GetAttributeChangedSignal("Luva"):Connect(applyLuva)
+applyLuva()
+
 -- Poeira no ponto agarrado (só local) ------------------------------------------------------------
 local dustAttachment = Instance.new("Attachment")
 dustAttachment.Name = "GripDust"

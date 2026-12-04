@@ -10,8 +10,10 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Conquistas = require(Shared:WaitForChild("Conquistas"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
+local Perfil = require(script.Parent:WaitForChild("Perfil"))
 local Senses = require(script.Parent:WaitForChild("AI"):WaitForChild("Senses"))
 
 local CoOp = {}
@@ -66,7 +68,7 @@ local function offerHand(player: Player)
 	local hand = Instance.new("Part")
 	hand.Name = "MaoAmiga"
 	hand.Size = Vector3.new(1.4, 0.6, 1.2)
-	hand.Color = Color3.fromRGB(214, 120, 40) -- a cor da manga da sua roupa de trabalho
+	hand.Color = Conquistas.luva(player:GetAttribute("Luva") :: string?).sleeve -- a cor da sua luva/manga
 	hand.Material = Enum.Material.Fabric
 	hand.Massless = true
 	hand.CanCollide = true -- precisa colidir para ser agarrável (ClimbController.canGrip)
@@ -136,6 +138,7 @@ local function onGrip(player: Player, part: any)
 	end
 	lastHelpCredit[owner] = now
 	owner:SetAttribute("Helps", ((owner:GetAttribute("Helps") :: number?) or 0) + 1)
+	Perfil.award(owner, "mao_amiga")
 	announce:FireClient(owner, player.DisplayName .. " segurou sua mão!", 2.5, "win")
 	announce:FireClient(player, "Segurando a mão de " .. owner.DisplayName, 2.5, "info")
 end

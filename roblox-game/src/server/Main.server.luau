@@ -13,6 +13,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Zones = require(Shared:WaitForChild("Zones"))
+local Conquistas = require(Shared:WaitForChild("Conquistas"))
 
 local AIManager = require(script.Parent:WaitForChild("AI"):WaitForChild("AIManager"))
 local CoOp = require(script.Parent:WaitForChild("CoOp"))
@@ -21,14 +22,17 @@ local Events = require(script.Parent:WaitForChild("Events"))
 local Fichas = require(script.Parent:WaitForChild("Fichas"))
 local Hazards = require(script.Parent:WaitForChild("Hazards"))
 local LevelGenerator = require(script.Parent:WaitForChild("LevelGenerator"))
+local Perfil = require(script.Parent:WaitForChild("Perfil"))
 local Progress = require(script.Parent:WaitForChild("Progress"))
 local Threat = require(script.Parent:WaitForChild("Threat"))
 local Treino = require(script.Parent:WaitForChild("Treino"))
 
 local announce = Remotes.get(Remotes.Names.Announce)
+local resultRemote = Remotes.get(Remotes.Names.RoundResult)
 
 Players.CharacterAutoLoads = false
 Progress.init()
+Perfil.init()
 Hazards.init()
 Fichas.init()
 Events.init()
@@ -40,6 +44,14 @@ CoOp.init()
 
 local level: LevelGenerator.Level? = nil
 local roundId = 0
+local roundStart = 0 -- os.clock() quando a escalada começou
+local roundPlayers = 0 -- quantos começaram a rodada (conquista "sozinho")
+
+-- Resumo de cada jogador nesta rodada (vira o cartão de resultado)
+type Summary = { escaped: boolean, time: number?, rank: number?, deaths: number, fichas0: number }
+local summaries: { [Player]: Summary } = {}
+
+local onEscaped: (Player, number) -> ()
 
 local function setState(state: string)
 	workspace:SetAttribute("RoundState", state)
@@ -103,6 +115,10 @@ local function onDied(player: Player)
 		return
 	end
 
+	local summary = summaries[player]
+	if summary then
+		summary.deaths += 1
+	end
 	local lives = (player:GetAttribute("Lives") :: number?) or 0
 	local checkpoint = checkpointPosition(player)
 	local safe = checkpoint.Y > Threat.getY() + GameConfig.CheckpointSafetyMargin
@@ -140,7 +156,12 @@ local function prepareForRound(player: Player)
 	player:SetAttribute("Lives", GameConfig.LivesPerRound)
 	player:SetAttribute("Checkpoint", 1)
 	player:SetAttribute("Practicing", nil)
+	player:SetAttribute("Rescued", nil)
+	player:SetAttribute("Helps", 0)
+	player:SetAttribute("Rescues", 0)
+	player:SetAttribute("RoundJoined", roundId)
 	Progress.resetRound(player)
+	summaries[player] = { escaped = false, deaths = 0, fichas0 = (player:GetAttribute("FichasCount") :: number?) or 0 }
 end
 
 -- Patamar mais alto que ainda está seguro (acima do Breu), sem passar do que o time já alcançou.
@@ -175,6 +196,7 @@ local function rescueDead(index: number, rescuer: Player)
 			other:SetAttribute("Practicing", nil)
 			other:SetAttribute("Lives", 0)
 			other:SetAttribute("Checkpoint", index)
+			other:SetAttribute("Rescued", true)
 			task.spawn(spawnAt, other, pos + Vector3.new(math.random(-2, 2), 0, math.random(-2, 2)))
 			announce:FireClient(other, rescuer.DisplayName .. " te achou no patamar. Sobe!", 4, "win")
 			table.insert(saved, other.DisplayName)
@@ -182,6 +204,7 @@ local function rescueDead(index: number, rescuer: Player)
 	end
 	if #saved > 0 then
 		rescuer:SetAttribute("Rescues", ((rescuer:GetAttribute("Rescues") :: number?) or 0) + #saved)
+		Perfil.award(rescuer, "resgate")
 		announce:FireAllClients(rescuer.DisplayName .. " resgatou " .. table.concat(saved, ", "), 4, "win")
 	end
 end
@@ -206,6 +229,7 @@ local function onPlayerAdded(player: Player)
 		if index then
 			prepareForRound(player)
 			player:SetAttribute("Lives", 1)
+			player:SetAttribute("Rescued", true) -- entrou no meio: não vale "Mão firme"
 			player:SetAttribute("Checkpoint", index)
 			spawnAt(player, level.checkpoints[index])
 			announce:FireClient(player, "Você desceu atrasado. O time está logo acima!", 4, "info")
@@ -225,6 +249,31 @@ Remotes.get(Remotes.Names.Practice).OnServerEvent:Connect(function(player)
 end)
 for _, player in Players:GetPlayers() do
 	task.spawn(onPlayerAdded, player)
+end
+
+-- Saiu do poço: conquistas + tempo no placar do dia
+onEscaped = function(player: Player, seconds: number)
+	local summary = summaries[player]
+	Perfil.award(player, "superficie")
+	if player:GetAttribute("Lives") == GameConfig.LivesPerRound and not player:GetAttribute("Rescued") then
+		Perfil.award(player, "sem_cair")
+	end
+	if roundPlayers == 1 and #Players:GetPlayers() == 1 then
+		Perfil.award(player, "sozinho")
+	end
+	if seconds < GameConfig.FastEscapeSeconds then
+		Perfil.award(player, "rapido")
+	end
+	local rank: number? = nil
+	-- só tempos "limpos" entram no placar: começou no fundo e com o poço do dia
+	if GameConfig.DailyLayout and not player:GetAttribute("Rescued") then
+		rank = Perfil.submitTime(player, seconds)
+	end
+	if summary then
+		summary.escaped = true
+		summary.time = seconds
+		summary.rank = rank
+	end
 end
 
 local lastAIWarn = 0
@@ -253,6 +302,12 @@ RunService.Heartbeat:Connect(function(dt)
 		local zoneIndex = Zones.indexAt(y)
 		if zoneIndex > ((player:GetAttribute("Checkpoint") :: number?) or 1) then
 			player:SetAttribute("Checkpoint", zoneIndex)
+			if zoneIndex >= 3 then
+				Perfil.award(player, "usina")
+			end
+			if zoneIndex >= 5 then
+				Perfil.award(player, "alojamentos")
+			end
 			if zoneIndex > teamCheckpoint then
 				teamCheckpoint = zoneIndex
 				rescueDead(zoneIndex, player)
@@ -265,6 +320,7 @@ RunService.Heartbeat:Connect(function(dt)
 			player:SetAttribute("Finished", true)
 			announce:FireAllClients(player.DisplayName .. " chegou à superfície!", 4, "win")
 			Ending.onFinished(player)
+			task.spawn(onEscaped, player, os.clock() - roundStart)
 		else
 			lowest = if lowest then math.min(lowest, y) else y
 			heights[player] = y
@@ -315,7 +371,8 @@ local function runRound()
 	workspace:SetAttribute("ThreatActive", false)
 
 	teamCheckpoint = 1
-	level = LevelGenerator.build(math.random(1, 2 ^ 30))
+	local seed = if GameConfig.DailyLayout then Conquistas.today() * 7919 + 13 else math.random(1, 2 ^ 30)
+	level = LevelGenerator.build(seed)
 	workspace:SetAttribute("TopY", (level :: LevelGenerator.Level).topY)
 	Fichas.spawn((level :: LevelGenerator.Level).folder, (level :: LevelGenerator.Level).fichaSpots)
 	Events.reset((level :: LevelGenerator.Level).folder)
@@ -328,6 +385,8 @@ local function runRound()
 		task.spawn(spawnAt, player, (level :: LevelGenerator.Level).spawnPosition)
 	end
 	setState("Climbing")
+	roundStart = os.clock()
+	roundPlayers = #Players:GetPlayers()
 	announce:FireAllClients("POÇO-7", 7, "intro") -- o HUD toca a abertura
 
 	task.delay(GameConfig.GracePeriod, function()
@@ -358,6 +417,32 @@ local function runRound()
 		announce:FireAllClients("Ninguém escapou do Poço-7.", GameConfig.RoundEndDelay, "danger")
 	end
 	Progress.saveAll()
+	-- conquistas de fim de rodada + cartão de resultado de cada um
+	for _, player in Players:GetPlayers() do
+		local summary = summaries[player]
+		if not summary or player:GetAttribute("RoundJoined") ~= myRound then
+			continue
+		end
+		Perfil.award(player, "primeira_descida")
+		Perfil.playedToday(player)
+		local ls = player:FindFirstChild("leaderstats")
+		local height = ls and ls:FindFirstChild("Altura") :: IntValue?
+		local record = ls and ls:FindFirstChild("Recorde") :: IntValue?
+		resultRemote:FireClient(player, {
+			escaped = summary.escaped,
+			time = summary.time,
+			rank = summary.rank,
+			meters = if height then height.Value else 0,
+			record = if record then record.Value else 0,
+			deaths = summary.deaths,
+			fichas = ((player:GetAttribute("FichasCount") :: number?) or 0) - summary.fichas0,
+			helps = (player:GetAttribute("Helps") :: number?) or 0,
+			rescues = (player:GetAttribute("Rescues") :: number?) or 0,
+			day = workspace:GetAttribute("DayNumber"),
+			daily = GameConfig.DailyLayout,
+			escapedCount = #escaped,
+		})
+	end
 	task.wait(GameConfig.RoundEndDelay)
 	-- cena do final escolhido na superfície (se alguém escolheu)
 	local endingTime = Ending.play()

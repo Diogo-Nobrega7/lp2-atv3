@@ -4,6 +4,7 @@
 -- Primeiro minuto sem nada para fazer = jogador que sai do jogo (ver VIRAL.md).
 
 local CollectionService = game:GetService("CollectionService")
+local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -129,6 +130,49 @@ function Treino.build()
 		part(folder, "Beam", Vector3.new(WIDTH - 2, 1, 2.4), CFrame.new(ORIGIN + Vector3.new(0, y, wallZ - 2.6)), Color3.fromRGB(110, 70, 40), Enum.Material.Wood)
 		lamp(folder, ORIGIN + Vector3.new(0, y + 4, wallZ - 3), Color3.fromRGB(255, 190, 120), 30)
 	end
+	-- quadro do placar do dia, na parede lateral esquerda
+	local board = part(folder, "Placar", Vector3.new(0.4, 12, 16), CFrame.new(ORIGIN + Vector3.new(-(WIDTH / 2) + 0.2, 8, -12)), Color3.fromRGB(30, 34, 30), Enum.Material.SmoothPlastic)
+	board:AddTag(ClimbConfig.NoGripTag)
+	local sg = Instance.new("SurfaceGui")
+	sg.Face = Enum.NormalId.Right
+	sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	sg.PixelsPerStud = 30
+	sg.LightInfluence = 0
+	sg.Parent = board
+	local boardText = Instance.new("TextLabel")
+	boardText.Size = UDim2.fromScale(1, 1)
+	boardText.BackgroundTransparency = 1
+	boardText.Font = Enum.Font.SpecialElite
+	boardText.TextColor3 = Color3.fromRGB(225, 225, 210)
+	boardText.TextSize = 26
+	boardText.TextYAlignment = Enum.TextYAlignment.Top
+	boardText.TextXAlignment = Enum.TextXAlignment.Left
+	boardText.Text = ""
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 24)
+	pad.PaddingTop = UDim.new(0, 20)
+	pad.Parent = boardText
+	boardText.Parent = sg
+	local function refreshBoard()
+		local lines = { string.format("POÇO DO DIA #%s · MAIS RÁPIDOS", tostring(workspace:GetAttribute("DayNumber") or "?")), "" }
+		local raw = workspace:GetAttribute("DailyTop")
+		local ok, top = pcall(function()
+			return HttpService:JSONDecode(if typeof(raw) == "string" then raw else "[]")
+		end)
+		if ok and typeof(top) == "table" and #top > 0 then
+			for i, entry in top do
+				local t = math.floor(tonumber(entry.t) or 0)
+				table.insert(lines, string.format("%2d.  %-18s %d:%02d", i, tostring(entry.n), t // 60, t % 60))
+			end
+		else
+			table.insert(lines, "Ninguém saiu hoje. Ainda.")
+		end
+		boardText.Text = table.concat(lines, "\n")
+	end
+	workspace:GetAttributeChangedSignal("DailyTop"):Connect(refreshBoard)
+	workspace:GetAttributeChangedSignal("DayNumber"):Connect(refreshBoard)
+	refreshBoard()
+
 	lamp(folder, ORIGIN + Vector3.new(0, 10, -10), Color3.fromRGB(255, 200, 140), 40)
 	lamp(folder, ORIGIN + Vector3.new(0, HEIGHT - 4, -8), Color3.fromRGB(200, 220, 255), 40)
 

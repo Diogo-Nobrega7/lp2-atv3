@@ -78,6 +78,18 @@ function HandRig.new(side: number, parent: Instance): Rig
 	return setmetatable(self, HandRig)
 end
 
+-- Luva escolhida (ver shared/Conquistas.luau): muda manga, faixa e luva. A pele das pontas dos dedos fica.
+function HandRig.setStyle(self: Rig, sleeve: Color3, stripe: Color3, glove: Color3)
+	self.sleeve.Color = sleeve
+	self.stripe.Color = stripe
+	self.palm.Color = glove
+	self.knuckles.Color = glove
+	self.thumb1.Color = glove
+	for i = 1, 4 do
+		self.f1[i].Color = glove
+	end
+end
+
 function HandRig.setVisible(self: Rig, visible: boolean)
 	local t = if visible then 0 else 1
 	for _, p in self.parts do

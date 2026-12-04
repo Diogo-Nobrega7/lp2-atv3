@@ -65,7 +65,8 @@ Remotes.Names = {
 	Practice = "Practice", -- cliente -> servidor: () quero ir para a parede de treino enquanto espero
 	Shout = "Shout", -- cliente -> servidor: () gritar (chama os amigos... e os Rastejantes); servidor -> todos: (jogador)
 	OfferHand = "OfferHand", -- cliente -> servidor: (ligado: boolean) estender a mão para um amigo agarrar
-	RoundResult = "RoundResult", -- servidor -> todos: (resumo da rodada) cartão de resultado
+	RoundResult = "RoundResult", -- servidor -> cliente: (resumo da rodada) cartão de resultado
+	SetLuva = "SetLuva", -- cliente -> servidor: (id da luva) escolher luva liberada
 }
 
 return Remotes

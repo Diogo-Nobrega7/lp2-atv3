@@ -29,6 +29,11 @@ local GameConfig = {
 	MovingHoldPeriod = 2.5, -- segundos para ir de um lado ao outro
 
 	DataStoreName = "PocoSete_Recordes_v1",
+
+	-- Descida do dia: o poço muda uma vez por dia (UTC) e é igual para todos os servidores.
+	-- Dá para comparar tempos, compartilhar ("Poço do dia #12: 6:41") e treinar a mesma rota. false = poço novo a cada rodada.
+	DailyLayout = true,
+	FastEscapeSeconds = 480, -- conquista "Subida de emergência"
 }
 
 return GameConfig

@@ -18,6 +18,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Story = require(Shared:WaitForChild("Story"))
 
 local Fichas = require(script.Parent:WaitForChild("Fichas"))
+local Perfil = require(script.Parent:WaitForChild("Perfil"))
 
 local W = GameConfig.ShaftWidth
 local HALF = W / 2
@@ -139,6 +140,7 @@ local function buildLid(parent: Instance, topY: number)
 		chooser = player
 		chooserTrue = Fichas.hasAll(player)
 		workspace:SetAttribute("EndingChoice", which)
+		Perfil.award(player, which) -- conquistas "lacre" / "espera"
 		if which == "lacre" then
 			TweenService:Create(handle, TweenInfo.new(0.6), { CFrame = leverBase.CFrame * CFrame.new(0, 1.8, 0) * CFrame.Angles(0, 0, -0.5) }):Play()
 			TweenService:Create(plate, TweenInfo.new(5, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), { CFrame = lidClosedCF }):Play()
@@ -196,6 +198,13 @@ function Ending.play(): number
 	end
 	local name = if chooser and chooser.Parent then chooser.DisplayName else "?"
 	endingRemote:FireAllClients(choice, name, chooserTrue)
+	if chooserTrue then
+		for _, player in Players:GetPlayers() do
+			if player == chooser or (finished(player) and Fichas.hasAll(player)) then
+				Perfil.award(player, "verdadeiro")
+			end
+		end
+	end
 	local lines = #(Story.Endings :: any)[choice :: string].lines + (if chooserTrue then #Story.Endings.verdadeiro.lines else 0)
 	return 4 + lines * 3.2
 end
