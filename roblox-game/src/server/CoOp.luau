@@ -23,7 +23,10 @@ local SHOUT_NOISE = 60 -- mais alto que tudo: grito chama Rastejante de longe
 local HAND_DURATION = 10
 local HAND_COOLDOWN = 3
 
+local PING_COOLDOWN = 1.2
+
 local lastShout: { [Player]: number } = {}
+local lastPing: { [Player]: number } = {}
 local handEnds: { [Player]: number } = {}
 local lastHandEnd: { [Player]: number } = {}
 local lastHelpCredit: { [Player]: number } = {}
@@ -117,6 +120,20 @@ local function onShout(player: Player)
 	shoutRemote:FireAllClients(player)
 end
 
+-- Marcar um ponto (vivos e espectadores): "vai por aqui", "cuidado ali"
+local pingRemote: RemoteEvent
+local function onPing(player: Player, pos: any)
+	if typeof(pos) ~= "Vector3" or pos.Magnitude > 5000 or pos ~= pos then
+		return
+	end
+	local now = os.clock()
+	if now - (lastPing[player] or 0) < PING_COOLDOWN then
+		return
+	end
+	lastPing[player] = now
+	pingRemote:FireAllClients(player, pos)
+end
+
 -- alguém agarrou a mão de um amigo
 local function onGrip(player: Player, part: any)
 	if typeof(part) ~= "Instance" or not (part :: Instance):IsA("BasePart") then
@@ -149,8 +166,11 @@ function CoOp.init()
 	shoutRemote.OnServerEvent:Connect(onShout)
 	Remotes.get(Remotes.Names.OfferHand).OnServerEvent:Connect(onOffer)
 	Remotes.get(Remotes.Names.GripPart).OnServerEvent:Connect(onGrip)
+	pingRemote = Remotes.get(Remotes.Names.Ping)
+	pingRemote.OnServerEvent:Connect(onPing)
 	Players.PlayerRemoving:Connect(function(player)
 		lastShout[player] = nil
+		lastPing[player] = nil
 		handEnds[player] = nil
 		lastHandEnd[player] = nil
 		lastHelpCredit[player] = nil

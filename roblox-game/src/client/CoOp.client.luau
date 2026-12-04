@@ -2,6 +2,7 @@
 -- Co-op no cliente:
 --   G (ou D-pad baixo / botão GRITO): gritar. Todos veem onde você está por 4 s; os Rastejantes ouvem.
 --   Q (ou D-pad esquerda / botão DAR A MÃO): estender a mão para um amigo agarrar (10 s).
+--   R (ou D-pad cima / botão MARCAR): marcar um ponto para o time. Assistindo, clique/toque marca.
 --   Nomes dos amigos aparecem no escuro (com distância), para o grupo não se perder no poço.
 --   Botões de esperar: CONVIDAR AMIGOS e TREINAR (T) enquanto não está jogando.
 
@@ -21,6 +22,7 @@ local camera = workspace.CurrentCamera
 local shoutRemote = Remotes.get(Remotes.Names.Shout)
 local offerRemote = Remotes.get(Remotes.Names.OfferHand)
 local practiceRemote = Remotes.get(Remotes.Names.Practice)
+local pingRemote = Remotes.get(Remotes.Names.Ping)
 
 local PALE = Color3.fromRGB(230, 222, 200)
 local WARM = Color3.fromRGB(255, 190, 110)
@@ -42,6 +44,24 @@ local function practice()
 	practiceRemote:FireServer()
 end
 
+-- Marcar: jogando, marca o centro da mira; assistindo, marca onde o mouse/dedo aponta.
+local pingParams = RaycastParams.new()
+pingParams.FilterType = Enum.RaycastFilterType.Exclude
+local function ping(screenPos: Vector2?)
+	local ray = if screenPos
+		then camera:ViewportPointToRay(screenPos.X, screenPos.Y)
+		else camera:ViewportPointToRay(camera.ViewportSize.X / 2, camera.ViewportSize.Y / 2)
+	pingParams.FilterDescendantsInstances = { camera, player.Character :: Instance }
+	local hit = workspace:Raycast(ray.Origin, ray.Direction * 300, pingParams)
+	if hit then
+		pingRemote:FireServer(hit.Position + hit.Normal * 0.4)
+	end
+end
+
+local function spectating(): boolean
+	return player:GetAttribute("Alive") == false and not player:GetAttribute("Practicing")
+end
+
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed then
 		return
@@ -51,6 +71,10 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		shout()
 	elseif key == Enum.KeyCode.Q or key == Enum.KeyCode.DPadLeft then
 		toggleOffer()
+	elseif key == Enum.KeyCode.R or key == Enum.KeyCode.DPadUp then
+		ping(nil)
+	elseif spectating() and input.UserInputType == Enum.UserInputType.MouseButton1 then
+		ping(Vector2.new(input.Position.X, input.Position.Y))
 	elseif key == Enum.KeyCode.T or key == Enum.KeyCode.DPadRight then
 		if player:GetAttribute("Alive") == false and not player:GetAttribute("Practicing") then
 			practice()
@@ -60,6 +84,67 @@ end)
 -- botões de toque (TouchControls) avisam por atributo
 player:GetAttributeChangedSignal("ActionShoutAt"):Connect(shout)
 player:GetAttributeChangedSignal("ActionOfferAt"):Connect(toggleOffer)
+-- toque assistindo: só um TOQUE curto marca (arrastar continua girando a câmera)
+local touchStart: { [InputObject]: { t: number, p: Vector3 } } = {}
+UserInputService.TouchStarted:Connect(function(input, processed)
+	if not processed and spectating() then
+		touchStart[input] = { t = os.clock(), p = input.Position }
+	end
+end)
+UserInputService.TouchEnded:Connect(function(input)
+	local start = touchStart[input]
+	touchStart[input] = nil
+	if start and spectating() and os.clock() - start.t < 0.25 and (input.Position - start.p).Magnitude < 12 then
+		ping(Vector2.new(input.Position.X, input.Position.Y))
+	end
+end)
+
+player:GetAttributeChangedSignal("ActionPingAt"):Connect(function()
+	ping(nil)
+end)
+
+-- marcadores recebidos: bolinha que brilha + nome, por 5 s (só local)
+pingRemote.OnClientEvent:Connect(function(who: Player, pos: Vector3)
+	if typeof(who) ~= "Instance" or typeof(pos) ~= "Vector3" then
+		return
+	end
+	local mine = who == player
+	local marker = Instance.new("Part")
+	marker.Name = "Marca"
+	marker.Shape = Enum.PartType.Ball
+	marker.Size = Vector3.new(0.7, 0.7, 0.7)
+	marker.Anchored = true
+	marker.CanCollide = false
+	marker.CanQuery = false
+	marker.CanTouch = false
+	marker.Material = Enum.Material.Neon
+	marker.Color = if mine then PALE else WARM
+	marker.Position = pos
+	local light = Instance.new("PointLight")
+	light.Color = marker.Color
+	light.Range = 8
+	light.Brightness = 1.2
+	light.Parent = marker
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.fromOffset(140, 26)
+	bb.StudsOffset = Vector3.new(0, 1.4, 0)
+	bb.AlwaysOnTop = true
+	bb.LightInfluence = 0
+	local l = Instance.new("TextLabel")
+	l.Size = UDim2.fromScale(1, 1)
+	l.BackgroundTransparency = 1
+	l.Font = FONT
+	l.TextScaled = true
+	l.TextColor3 = marker.Color
+	l.TextStrokeTransparency = 0.5
+	l.Text = "◆ " .. who.DisplayName
+	l.Parent = bb
+	bb.Parent = marker
+	marker.Parent = camera
+	task.delay(5, function()
+		marker:Destroy()
+	end)
+end)
 
 -- Marcadores de amigos ---------------------------------------------------------------------------
 type Tag = { gui: BillboardGui, name: TextLabel, info: TextLabel, shoutUntil: number }

@@ -331,7 +331,8 @@ RunService:BindToRenderStep("ClimbEffects", Enum.RenderPriority.Camera.Value + 1
 		lampFlicker = math.random() * 0.3
 	end
 	lampFlicker = damp(lampFlicker, 1, 6, dt)
-	local alive = player.Character ~= nil and player:GetAttribute("Alive") ~= false
+	local alive = player.Character ~= nil
+		and (player:GetAttribute("Alive") ~= false or player:GetAttribute("Practicing") == true)
 	lampLight.Enabled = alive and not atSurface and player:GetAttribute("LampOn") ~= false
 	lampLight.Brightness = 1.1 * lampFlicker
 

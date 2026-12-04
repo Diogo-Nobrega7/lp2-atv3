@@ -41,6 +41,7 @@ Regras práticas:
 ### Co-op (co-play)
 - **Gritar (G):** todo mundo vê "SOCORRO! ↑ 23 m" sobre você por 4 s... e os **Rastejantes ouvem** (`CoOp.luau`). Gera o momento "PARA DE GRITAR!" que todo clipe de terror em grupo tem.
 - **Dar a mão (Q):** uma mão com a cor da sua luva aparece abaixo de você; um amigo agarra como se fosse uma agarra. Conta para a conquista "Mão amiga".
+- **Marcar ponto (R / botão MARCAR):** uma bolinha brilhante com seu nome aparece onde você mira, por 5 s. **Quem morreu também marca** (clique ou toque curto), então continua ajudando o time em vez de só assistir. Funciona sem voz e no celular.
 - **Nomes dos amigos** no escuro com distância e seta (↑/↓), discretos de perto.
 - **Convidar amigos:** botão fixo "+ AMIGOS" e botão grande quando você está esperando (`SocialService:PromptGameInvite`).
 

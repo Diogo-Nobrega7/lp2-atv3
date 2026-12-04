@@ -67,6 +67,7 @@ Remotes.Names = {
 	OfferHand = "OfferHand", -- cliente -> servidor: (ligado: boolean) estender a mão para um amigo agarrar
 	RoundResult = "RoundResult", -- servidor -> cliente: (resumo da rodada) cartão de resultado
 	SetLuva = "SetLuva", -- cliente -> servidor: (id da luva) escolher luva liberada
+	Ping = "Ping", -- cliente -> servidor: (posição) marcar um ponto; servidor -> todos: (jogador, posição)
 }
 
 return Remotes
