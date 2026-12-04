@@ -59,6 +59,8 @@ Regras práticas:
 
 ### Idiomas
 - A máquina de escrever agora coloca a frase inteira em `Text` e só revela as letras (`client/Typewriter.luau`). Assim a **tradução automática do Roblox** funciona em todo o texto (rádio, fichas, finais, avisos).
+- **Inglês revisado à mão:** `localization/Textos.csv` (218 frases: rádio, Eco, 21 fichas, finais, zonas, avisos, dicas, botões, conquistas, luvas). O Rojo vira isso numa LocalizationTable no `LocalizationService`, e o Roblox troca o texto sozinho para quem joga em inglês. "Câmbio." virou **"Over."** em todas as falas (a regra do Eco continua valendo). Frases montadas com nomes/números (ex.: "Fulano resgatou...") ficam para a tradução automática.
+- Para regenerar depois de mudar `Story.luau`: as frases de origem precisam ser **idênticas** às do código (o Roblox compara o texto inteiro).
 - **No Creator Hub (você):** Localization → idioma de origem **Português**, ligar **Automatic Text Capture** e **Automatic Translation** (inglês, espanhol, indonésio, tailandês...). Depois revise à mão as falas mais importantes do rádio (a tradução de "Câmbio." deve ficar igual em todas, ex.: "Over.").
 
 ---

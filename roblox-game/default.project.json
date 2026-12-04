@@ -34,6 +34,11 @@
         "EnvironmentSpecularScale": 0.35,
         "ShadowSoftness": 0.25
       }
+    },
+    "LocalizationService": {
+      "Textos": {
+        "$path": "localization/Textos.csv"
+      }
     }
   }
 }
