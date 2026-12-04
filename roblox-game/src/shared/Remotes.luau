@@ -62,6 +62,10 @@ Remotes.Names = {
 	StoryEvent = "StoryEvent", -- servidor -> cliente(s): (nome, dado?) eventos de roteiro (blackout, eco, silencio...)
 	FichaRead = "FichaRead", -- servidor -> cliente: (id, nova?, total lido) ao pegar uma ficha
 	Ending = "Ending", -- servidor -> todos: (final, nome de quem escolheu, verdadeiro?)
+	Practice = "Practice", -- cliente -> servidor: () quero ir para a parede de treino enquanto espero
+	Shout = "Shout", -- cliente -> servidor: () gritar (chama os amigos... e os Rastejantes); servidor -> todos: (jogador)
+	OfferHand = "OfferHand", -- cliente -> servidor: (ligado: boolean) estender a mão para um amigo agarrar
+	RoundResult = "RoundResult", -- servidor -> todos: (resumo da rodada) cartão de resultado
 }
 
 return Remotes

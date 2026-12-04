@@ -232,10 +232,10 @@ for _, inst in CollectionService:GetTagged("Rastejante") do
 	hookCrawler(inst)
 end
 
--- F liga/desliga a lanterna (o Enxame do Duto é atraído por ela)
+-- F (ou Y no controle) liga/desliga a lanterna (o Enxame do Duto é atraído por ela)
 player:SetAttribute("LampOn", true)
 game:GetService("UserInputService").InputBegan:Connect(function(input, processed)
-	if not processed and input.KeyCode == Enum.KeyCode.F then
+	if not processed and (input.KeyCode == Enum.KeyCode.F or input.KeyCode == Enum.KeyCode.ButtonY) then
 		player:SetAttribute("LampOn", player:GetAttribute("LampOn") == false)
 	end
 end)
@@ -275,7 +275,7 @@ RunService:BindToRenderStep("ClimbEffects", Enum.RenderPriority.Camera.Value + 1
 	local threatY = workspace:GetAttribute("ThreatY") :: number?
 	local active = workspace:GetAttribute("ThreatActive") == true
 	local danger = 0
-	if active and threatY then
+	if active and threatY and player:GetAttribute("Alive") == true then
 		danger = math.clamp(1 - (y - threatY) / GameConfig.Threat.DangerDistance, 0, 1)
 	end
 	if drone then

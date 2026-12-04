@@ -337,6 +337,9 @@ RunService.Heartbeat:Connect(function(dt)
 		return
 	end
 	check = 0.25
+	if player:GetAttribute("Practicing") then
+		return -- na parede de treino o rádio fica quieto
+	end
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?

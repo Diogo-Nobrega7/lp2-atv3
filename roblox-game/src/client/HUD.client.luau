@@ -251,10 +251,14 @@ local INTRO_TEXT = {
 	"616 METROS ABAIXO DA SUPERFÍCIE",
 }
 local introToken = 0
+local introSeen = false
 
 local function playIntro()
 	introToken += 1
 	local my = introToken
+	-- da segunda descida em diante: só o título (ninguém quer esperar 7 s toda rodada)
+	local short = introSeen
+	introSeen = true
 	intro.BackgroundTransparency = 0
 	introTitle.TextTransparency = 1
 	for _, l in introLines do
@@ -263,7 +267,7 @@ local function playIntro()
 	end
 	task.spawn(function()
 		-- máquina de escrever
-		for i, line in INTRO_TEXT do
+		for i, line in (if short then {} else INTRO_TEXT) :: { string } do
 			for c = 1, utf8.len(line) or #line do
 				if introToken ~= my then
 					return
@@ -273,7 +277,7 @@ local function playIntro()
 			end
 			task.wait(0.35)
 		end
-		task.wait(0.6)
+		task.wait(if short then 0.1 else 0.6)
 		for _, l in introLines do
 			TweenService:Create(l, TweenInfo.new(0.6), { TextTransparency = 1 }):Play()
 		end
@@ -380,7 +384,8 @@ RunService.RenderStepped:Connect(function(dt)
 	-- vinheta: base + cansaço + Breu perto
 	local threatYv = workspace:GetAttribute("ThreatY") :: number?
 	local dangerV = 0
-	if playing and root and threatYv and workspace:GetAttribute("ThreatActive") then
+	local inRound = player:GetAttribute("Alive") == true
+	if playing and inRound and root and threatYv and workspace:GetAttribute("ThreatActive") then
 		dangerV = math.clamp(1 - ((root :: BasePart).Position.Y - threatYv) / GameConfig.Threat.DangerDistance, 0, 1)
 	end
 	local targetV = 0.35 + math.clamp(1 - stamina / 0.35, 0, 1) * 0.35 + dangerV * 0.3
@@ -406,7 +411,7 @@ RunService.RenderStepped:Connect(function(dt)
 	-- Breu
 	local threatY = workspace:GetAttribute("ThreatY") :: number?
 	local active = workspace:GetAttribute("ThreatActive") == true
-	if playing and active and threatY then
+	if playing and inRound and active and threatY then
 		local dist = (y - threatY) * GameConfig.MetersPerStud
 		threatLabel.Text = string.format("O Breu: %d m abaixo", math.max(0, math.floor(dist)))
 		threatLabel.TextTransparency = if dist < GameConfig.Threat.DangerDistance * GameConfig.MetersPerStud

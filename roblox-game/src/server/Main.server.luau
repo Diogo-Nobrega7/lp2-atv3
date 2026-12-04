@@ -15,6 +15,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Zones = require(Shared:WaitForChild("Zones"))
 
 local AIManager = require(script.Parent:WaitForChild("AI"):WaitForChild("AIManager"))
+local CoOp = require(script.Parent:WaitForChild("CoOp"))
 local Ending = require(script.Parent:WaitForChild("Ending"))
 local Events = require(script.Parent:WaitForChild("Events"))
 local Fichas = require(script.Parent:WaitForChild("Fichas"))
@@ -22,6 +23,7 @@ local Hazards = require(script.Parent:WaitForChild("Hazards"))
 local LevelGenerator = require(script.Parent:WaitForChild("LevelGenerator"))
 local Progress = require(script.Parent:WaitForChild("Progress"))
 local Threat = require(script.Parent:WaitForChild("Threat"))
+local Treino = require(script.Parent:WaitForChild("Treino"))
 
 local announce = Remotes.get(Remotes.Names.Announce)
 
@@ -33,6 +35,8 @@ Events.init()
 Ending.init()
 AIManager.init()
 Threat.reset()
+Treino.build()
+CoOp.init()
 
 local level: LevelGenerator.Level? = nil
 local roundId = 0
@@ -66,8 +70,25 @@ local function checkpointPosition(player: Player): Vector3
 	return Vector3.new(0, 5, 0)
 end
 
+-- Treino: quem está esperando sobe a parede de treino (morrer lá só te põe de volta no chão)
+local function sendToPractice(player: Player)
+	if not player.Parent or player:GetAttribute("Alive") then
+		return
+	end
+	player:SetAttribute("Practicing", true)
+	spawnAt(player, Treino.spawnPosition())
+end
+
 local function onDied(player: Player)
 	local myRound = roundId
+	if player:GetAttribute("Practicing") and not player:GetAttribute("Alive") then
+		task.delay(GameConfig.RespawnDelay, function()
+			if player:GetAttribute("Practicing") and not player:GetAttribute("Alive") then
+				spawnAt(player, Treino.spawnPosition())
+			end
+		end)
+		return
+	end
 	if workspace:GetAttribute("LidClosed") then
 		player:SetAttribute("Alive", false)
 		return
@@ -118,7 +139,51 @@ local function prepareForRound(player: Player)
 	player:SetAttribute("Finished", false)
 	player:SetAttribute("Lives", GameConfig.LivesPerRound)
 	player:SetAttribute("Checkpoint", 1)
+	player:SetAttribute("Practicing", nil)
 	Progress.resetRound(player)
+end
+
+-- Patamar mais alto que ainda está seguro (acima do Breu), sem passar do que o time já alcançou.
+-- Usado para quem entra no meio da rodada e para o resgate: você volta JUNTO dos amigos.
+local teamCheckpoint = 1
+local function safeCheckpoint(maxIndex: number): number?
+	if not level then
+		return nil
+	end
+	for index = maxIndex, 1, -1 do
+		local pos = level.checkpoints[index]
+		if pos and pos.Y > Threat.getY() + GameConfig.CheckpointSafetyMargin then
+			return index
+		end
+	end
+	return nil
+end
+
+-- Quem já morreu de vez volta quando um amigo chega a um patamar novo.
+local function rescueDead(index: number, rescuer: Player)
+	if not level or workspace:GetAttribute("LidClosed") or workspace:GetAttribute("RoundState") ~= "Climbing" then
+		return
+	end
+	local pos = level.checkpoints[index]
+	if not pos or pos.Y <= Threat.getY() + GameConfig.CheckpointSafetyMargin then
+		return
+	end
+	local saved = {}
+	for _, other in Players:GetPlayers() do
+		if other ~= rescuer and not other:GetAttribute("Alive") and not other:GetAttribute("Finished") then
+			other:SetAttribute("Alive", true)
+			other:SetAttribute("Practicing", nil)
+			other:SetAttribute("Lives", 0)
+			other:SetAttribute("Checkpoint", index)
+			task.spawn(spawnAt, other, pos + Vector3.new(math.random(-2, 2), 0, math.random(-2, 2)))
+			announce:FireClient(other, rescuer.DisplayName .. " te achou no patamar. Sobe!", 4, "win")
+			table.insert(saved, other.DisplayName)
+		end
+	end
+	if #saved > 0 then
+		rescuer:SetAttribute("Rescues", ((rescuer:GetAttribute("Rescues") :: number?) or 0) + #saved)
+		announce:FireAllClients(rescuer.DisplayName .. " resgatou " .. table.concat(saved, ", "), 4, "win")
+	end
 end
 
 local function onPlayerAdded(player: Player)
@@ -129,17 +194,35 @@ local function onPlayerAdded(player: Player)
 	if state == "Waiting" then
 		return -- a próxima rodada já vai incluir este jogador
 	end
-	-- entrou com a rodada em andamento: só joga se o Breu ainda não acordou
-	if state == "Climbing" and level and not workspace:GetAttribute("ThreatActive") then
-		prepareForRound(player)
-		spawnAt(player, level.spawnPosition)
-	else
-		player:SetAttribute("Alive", false)
-		announce:FireClient(player, "Aguarde a próxima descida...", 4, "info")
+	-- entrou com a rodada em andamento: nunca deixar ninguém só olhando
+	if state == "Climbing" and level then
+		if not workspace:GetAttribute("ThreatActive") then
+			prepareForRound(player)
+			spawnAt(player, level.spawnPosition)
+			return
+		end
+		-- o Breu já acordou: entra no patamar seguro mais alto que o time alcançou (ótimo para quem foi convidado)
+		local index = safeCheckpoint(teamCheckpoint)
+		if index then
+			prepareForRound(player)
+			player:SetAttribute("Lives", 1)
+			player:SetAttribute("Checkpoint", index)
+			spawnAt(player, level.checkpoints[index])
+			announce:FireClient(player, "Você desceu atrasado. O time está logo acima!", 4, "info")
+			return
+		end
 	end
+	player:SetAttribute("Alive", false)
+	announce:FireClient(player, "Treine enquanto a próxima descida não começa.", 4, "info")
+	task.delay(1, sendToPractice, player)
 end
 
 Players.PlayerAdded:Connect(onPlayerAdded)
+Remotes.get(Remotes.Names.Practice).OnServerEvent:Connect(function(player)
+	if workspace:GetAttribute("RoundState") ~= "Waiting" then
+		sendToPractice(player)
+	end
+end)
 for _, player in Players:GetPlayers() do
 	task.spawn(onPlayerAdded, player)
 end
@@ -170,6 +253,10 @@ RunService.Heartbeat:Connect(function(dt)
 		local zoneIndex = Zones.indexAt(y)
 		if zoneIndex > ((player:GetAttribute("Checkpoint") :: number?) or 1) then
 			player:SetAttribute("Checkpoint", zoneIndex)
+			if zoneIndex > teamCheckpoint then
+				teamCheckpoint = zoneIndex
+				rescueDead(zoneIndex, player)
+			end
 		end
 
 		if y < threatY then
@@ -227,6 +314,7 @@ local function runRound()
 	setState("Waiting")
 	workspace:SetAttribute("ThreatActive", false)
 
+	teamCheckpoint = 1
 	level = LevelGenerator.build(math.random(1, 2 ^ 30))
 	workspace:SetAttribute("TopY", (level :: LevelGenerator.Level).topY)
 	Fichas.spawn((level :: LevelGenerator.Level).folder, (level :: LevelGenerator.Level).fichaSpots)

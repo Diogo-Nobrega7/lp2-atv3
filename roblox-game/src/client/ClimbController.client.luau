@@ -24,6 +24,7 @@ local Config = require(Shared:WaitForChild("ClimbConfig"))
 local AIConfig = require(Shared:WaitForChild("AIConfig"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
+local TouchControls = require(script.Parent:WaitForChild("TouchControls"))
 local HandRig = require(script.Parent:WaitForChild("HandRig"))
 
 local gripRemote = Remotes.get(Remotes.Names.GripPart)
@@ -328,6 +329,7 @@ local function tryGrab(hand: Hand): boolean
 		elseif part:GetAttribute("Wet") then "wet"
 		elseif CollectionService:HasTag(part, "Cable") then "cable"
 		elseif CollectionService:HasTag(part, "MovingHold") then "moving"
+		elseif CollectionService:HasTag(part, "FriendHand") then "friend"
 		elseif parentModel and CollectionService:HasTag(parentModel, "Pendulum") then "pendulum"
 		elseif parentModel and CollectionService:HasTag(parentModel, "Cabin") then "cabin"
 		else "normal"
@@ -336,6 +338,8 @@ local function tryGrab(hand: Hand): boolean
 	if part:GetAttribute("Crumble") then
 		gripRemote:FireServer(part)
 		play(sounds.crumble)
+	elseif kind == "friend" then
+		gripRemote:FireServer(part) -- o servidor conta a ajuda (insígnia) e avisa o amigo
 	end
 	return true
 end
@@ -482,38 +486,92 @@ if player.Character then
 	task.spawn(onCharacter, player.Character)
 end
 
+-- Entradas: mouse (esquerdo/direito), controle (gatilhos L2/R2 ou L1/R1, A = impulso) e toque (TouchControls).
+local function handDown(h: Hand)
+	h.want = true
+	tryGrab(h)
+end
+
+local function handUp(h: Hand)
+	h.want = false
+	release(h)
+end
+
+local function chargeDown()
+	if heldCount() > 0 then
+		charging = true
+		chargeStart = os.clock()
+	else
+		launch(0) -- logo depois de soltar: impulso rápido (perdão de tempo)
+	end
+end
+
+local function chargeUp()
+	if charging then
+		charging = false
+		launch(math.clamp((os.clock() - chargeStart) / Config.LaunchChargeTime, 0, 1))
+	end
+end
+
+local PAD_HAND: { [Enum.KeyCode]: number } = {
+	[Enum.KeyCode.ButtonL2] = 1,
+	[Enum.KeyCode.ButtonL1] = 1,
+	[Enum.KeyCode.ButtonR2] = 2,
+	[Enum.KeyCode.ButtonR1] = 2,
+}
+
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed then
 		return
 	end
 	for _, h in hands do
 		if input.UserInputType == h.inputType then
-			h.want = true
-			tryGrab(h)
+			handDown(h)
 		end
 	end
-	if input.KeyCode == Enum.KeyCode.Space then
-		if heldCount() > 0 then
-			charging = true
-			chargeStart = os.clock()
-		else
-			launch(0) -- logo depois de soltar: impulso rápido (perdão de tempo)
-		end
+	local pad = PAD_HAND[input.KeyCode]
+	if pad then
+		handDown(hands[pad])
+	end
+	if input.KeyCode == Enum.KeyCode.Space or input.KeyCode == Enum.KeyCode.ButtonA then
+		chargeDown()
 	end
 end)
 
 UserInputService.InputEnded:Connect(function(input)
 	for _, h in hands do
 		if input.UserInputType == h.inputType then
-			h.want = false
-			release(h)
+			handUp(h)
 		end
 	end
-	if input.KeyCode == Enum.KeyCode.Space and charging then
-		charging = false
-		launch(math.clamp((os.clock() - chargeStart) / Config.LaunchChargeTime, 0, 1))
+	local pad = PAD_HAND[input.KeyCode]
+	if pad then
+		handUp(hands[pad])
+	end
+	if input.KeyCode == Enum.KeyCode.Space or input.KeyCode == Enum.KeyCode.ButtonA then
+		chargeUp()
 	end
 end)
+
+-- Celular/tablet: botões grandes na tela (a câmera continua no arrastar do dedo)
+if UserInputService.TouchEnabled then
+	TouchControls.create({
+		hand = function(index: number, down: boolean)
+			if down then
+				handDown(hands[index])
+			else
+				handUp(hands[index])
+			end
+		end,
+		charge = function(down: boolean)
+			if down then
+				chargeDown()
+			else
+				chargeUp()
+			end
+		end,
+	})
+end
 
 -- Loop --------------------------------------------------------------------------------------------
 local lastGripTarget = false
